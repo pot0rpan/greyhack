@@ -1,0 +1,1068 @@
+// Util functions
+//-----------------------------------------
+loadLibrary = function(libFileName, search)
+	paths=[""]
+	if search then paths = [get_shell.host_computer.current_path, "/lib", "/bin", "/usr/bin"]
+	for p in paths
+		lib = include_lib(p + "/" + libFileName)
+		if lib then return lib
+	end for
+	error("Could not find requested library: " + libFileName)
+	return false
+end function
+
+userInputStr = function(text)
+  return "<color=#4488ff>msf <color=#00ff00>[" + text.upper + "]</color> > </color>"
+end function
+
+isAParam = function(paramType)
+	for param in params
+		if param.lower == paramType.lower then return true
+	end for
+	return false
+end function
+
+error = function(str, _exit = false)
+	print("<color=#FF2222><b>  ERROR: </b></color>" + str)
+  if _exit then exit
+end function
+
+info = function(str)
+	if isAParam("-v") then print("<i>  Info: " + str + "</i>")
+end function
+
+padSpaces = function(str, len, char=" ")
+	if typeof(str) == "number" then str = str + ""
+	if str.len >= len then return str
+	padString = ""
+	i = len - str.len
+	while i > 0
+		padString = padString + char
+		i = i - 1
+	end while
+	return (str + padString)
+end function
+
+printHelpCommands = function(commands = [])
+  commands = [{ "title": "help", "desc": "Show this menu" }] + commands + [{ "title": "exit", "desc": "Go back" }]
+
+  maxLen = 0
+  for command in commands
+    if command.title.len > maxLen then maxLen = command.title.len
+  end for
+
+  strs = []
+  for command in commands
+    strs.push("<b>" + padSpaces(command.title, maxLen) + "</b> -> " + command.desc)
+  end for
+  strs = [""] + strs + [""]
+  print(strs.join("\n"))
+end function
+
+getRandomIp = function()
+  ip = "867.53.0.9"
+  while not is_valid_ip(ip)
+    octets = []
+    for i in range(0, 3)
+      octets.push(floor(rnd * 255))
+    end for
+    ip = octets.join(".")
+  end while
+	return ip
+end function
+
+getFiles = function(dir, keyword)
+  files = dir.get_files
+	res = []
+  
+  for file in files
+    if keyword == "all" or file.path.indexOf(keyword) then
+      description = file.permissions + " " + file.path + " " + file.owner + " " + folder.group + " " + file.size
+      res.push({ "obj": file, "desc": description })
+    end if
+  end for
+
+	return res
+end function
+
+getFolders = function(dir, keyword)
+  folders = dir.get_folders
+	res = []
+  
+  for folder in folders
+    if keyword == "all" or folder.path.indexOf(keyword) then
+      description = folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size
+      res.push({ "obj": folder, "desc": description }) 
+    end if
+
+    res = res + getFiles(folder, keyword)
+    res = res + getFolders(folder, keyword)
+  end for
+
+	return res
+end function
+
+dirSearch = function(rootDir, keyword = "all")
+	if rootDir.parent then rootDir = getRootDir(rootDir)
+	results = getFolders(rootDir, keyword)
+
+	return results
+end function
+
+getRootDir = function(file)
+  _file = file
+  while _file.parent
+    _file = _file.parent
+  end while
+  return _file
+end function
+
+printObjects = function(objects, isLocal = false)
+  objStrs = []
+
+  i = 1
+  for obj in objects
+    lan = "-"
+    if not isLocal then lan = obj.lan
+    objStrs.push("[" + i + "] " + obj.type + " " + obj.mem + " " + obj.val + " " + lan)
+    i = i + 1
+  end for
+
+  heading = "ID TYPE MEMORY VALUE"
+  if isLocal then
+    heading = heading + "\n"
+  else
+    heading = heading + "LAN\n"
+  end if
+  
+  out = format_columns(heading + objStrs.join("\n"))
+  hr = createHr(getLongestStr(out.split("\n")).len)
+  print(hr + out + hr)
+end function
+
+createHr = function(len = 24, sep = "=", newLines = true)
+  hr = ""
+  for i in range(1, len)
+    hr = hr + sep
+  end for
+  if newLines then hr = "\n" + hr + "\n"
+  return hr
+end function
+
+getLongestStr = function(list)
+  maxIx = 0
+  for e in list
+    if e.len > list[maxIx].len then maxIx = list.indexOf(e)
+  end for
+  return list[maxIx]
+end function
+
+removeDuplicateObjs = function(objects)
+  filtered = []
+  keys = []
+  for vuln in objects
+    key = vuln.type + vuln.mem + vuln.val + vuln.lan
+    if keys.indexOf(key) == null then
+      keys.push(key)
+      filtered.push(vuln)
+    end if
+  end for
+  return filtered
+end function
+
+removeDuplicateStrs = function(strs)
+  filtered = []
+  for s in strs
+    if filtered.indexOf(s) == null then
+      filtered.push(s)
+    end if
+  end for
+  return filtered
+end function
+
+selfDestruct = function()
+  get_shell.host_computer.File(program_path).delete
+  exit("<color=#ff0000><b>SELF DESTRUCT INITIATED</b></color>")
+end function
+
+// General functions
+//-----------------------------------------
+decipher = function(str)
+  crypto = loadLibrary("crypto.so", true)
+  if not crypto then return
+
+  split = str.split(":")
+  if split.len != 2 then return error("Usage: <b>decipher [user:hash]</b>")
+  res = crypto.decipher(split[0], split[1])
+  if res then
+    out = split[0] + ":" + res
+    hr = createHr(out.len)
+    print(hr + out + hr)
+  else
+    error("Could not decipher")
+  end if
+end function
+
+nmap = function(ip)
+  router = get_router(ip)
+  netSession = meta.net_use(ip)
+  if not router or not netSession then return error("Could not connect to router at " + ip)
+
+  routerLib = netSession.dump_lib
+  portsStrs = ["0 X X router " + routerLib.version + " " + router.local_ip]
+  
+  for port in router.used_ports
+    num = port.port_number
+    status = "X"
+    if port.is_closed then status = "-"
+    lan = port.get_lan_ip
+    info = router.port_info(port).split(" ")
+    service = info[0]
+    version = info[1]
+    forwarded = "X"
+
+    forwardedPort = router.ping_port(port.port_number)
+    if forwardedPort.is_closed then
+      forwarded = "-"
+    end if
+
+    portsStrs.push(num + " " + forwarded + " " + status + " " + service + " " + version + " " + lan)
+  end for
+
+  for localIp in router.devices_lan_ip
+    ports = router.device_ports(localIp)
+    if localIp == router.local_ip then continue
+    if ports then
+      for port in ports
+        num = port.port_number
+        status = "X"
+        if port.is_closed then status = "-"
+        lan = localIp
+        info = router.port_info(port).split(" ")
+        service = info[0]
+        version = info[1]
+        forwarded = "X"
+
+        forwardedPort = router.ping_port(port.port_number)
+        if not forwardedPort then
+          forwarded = "-"
+        else if forwardedPort.is_closed then
+          forwarded = "-"
+        end if
+
+        portsStrs.push(num + " " + forwarded + " " + status + " " + service + " " + version + " " + lan)
+      end for
+    else
+      portsStrs.push("- - - - - " + localIp)
+    end if
+  end for
+
+  portsStrs = removeDuplicateStrs(portsStrs)
+
+  print("\n<b>" + router.essid_name + "</b> (" + router.bssid_name + ")")
+  print("<b>Public IP: " + ip + "  Private IP: " + router.local_ip + "</b>")
+  print(whois(ip))
+
+  heading = "PORT FORWARDED OPEN SERVICE VERSION LAN\n"
+  print("\n" + format_columns(heading + portsStrs.join("\n")) + "\n")
+end function
+
+ifconfig = function()
+  router = get_router
+  print("\n<b>" + router.essid_name + "</b> (" + router.bssid_name + ")")
+  print("Public IP: <b>" + router.public_ip + "</b>")
+  print("Private IP: <b>" + router.local_ip + "</b>\n")
+end function
+
+// Main loops and handlers
+//-----------------------------------------
+runMain = function()
+  commands = UNIVERSAL_COMMANDS + MAIN_COMMANDS
+  command = ""
+
+  while not command == "exit"
+    comm = command.split(" ")[0].lower
+    args = ""
+    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
+
+    if comm == "help" then
+      printHelpCommands(commands)
+    else if handleUniversalCommands(comm, args) then
+    else if comm == "local" then
+      runLocal
+    else if comm == "random" or comm == "rand" then
+      runRemote(getRandomIp)
+    else if command and (is_valid_ip(command) or is_valid_ip(nslookup(command))) then
+      runRemote(command)
+    end if
+
+    command = user_input(userInputStr("Main"))
+    HISTORY.push(current_date + " :: " + command)
+  end while
+end function
+
+runRemote = function(target)
+  commands = UNIVERSAL_COMMANDS + REMOTE_COMMANDS
+  ip = target
+  if not is_valid_ip(ip) then ip = nslookup(ip)
+  if not is_valid_ip(ip) then return error("Invalid IP: " + ip)
+  if not get_router(ip) then return error("Could not connect to router at " + ip)
+  command = "nmap"
+  objects = []
+
+  while not command == "exit"
+    comm = command.split(" ")[0].lower
+    args = ""
+    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
+
+    if comm == "help" then
+      printHelpCommands(commands)
+    else if handleUniversalCommands(comm, args) then
+    else if comm == "nmap" then
+      nmap(ip)
+    else if comm == "whois" then
+      print(whois(ip))
+    else if comm == "hack" and args.len then
+      objects = removeDuplicateObjs(objects + hack(ip, args.to_int))
+      printObjects(objects)
+    else if comm == "objects" or comm == "obj" then
+      printObjects(objects)
+    else if comm == "use" and objects.hasIndex(args.to_int - 1) then
+      use(objects[args.to_int - 1])
+    else if comm == "bankheist" or comm == "bank" then
+      bankheist(ip)
+    end if
+
+    command = user_input(userInputStr("Remote"))
+    HISTORY.push(current_date + " :: " + command)
+  end while
+end function
+
+runLocal = function()
+  commands = UNIVERSAL_COMMANDS + LOCAL_COMMANDS + FILE_COMMANDS + COMP_COMMANDS + SHELL_COMMANDS
+  command = ""
+  objects = []
+
+  while not command == "exit"
+    comm = command.split(" ")[0].lower
+    args = ""
+    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
+
+    if comm == "help" then
+      printHelpCommands(commands)
+    else if handleUniversalCommands(comm, args) then
+    else if handleFileCommands(get_shell.host_computer.File("/"), comm, args) then
+    else if handleComputerCommands(get_shell.host_computer, comm, args) then
+    else if handleShellCommands(get_shell, comm, args) then
+    else if comm == "hack" then
+      objects = removeDuplicateObjs(objects + hack())
+      printObjects(objects, true)
+    else if comm == "objects" or comm == "obj" then
+      printObjects(objects, true)
+    else if comm == "use" and objects.hasIndex(args.to_int - 1) then
+      use(objects[args.to_int - 1])
+    end if
+
+    command = user_input(userInputStr("Local"))
+    HISTORY.push(current_date + " :: " + command)
+  end while
+end function
+
+// All args are optional
+hack = function(ip, port, lan = "867.53.0.9", newPass = "")
+  objects = []
+  metaLib = null
+  router = get_router
+
+  if ip then
+    // Remote
+    router = get_router(ip)
+    netSession = meta.net_use(ip, port)
+    if not netSession then
+      error("Metaxploit could not connect to net session")
+      return objects
+    end if
+    metaLib = netSession.dump_lib
+  else
+    // Local
+    libs = ["init","kernel_module","net","crypto","metaxploit"]
+    choices = ["init","kernel","net","crypto","meta"]
+    index = -1
+
+    while index < 0
+      choice = user_input("Lib name:")
+      if choice == "exit" then return
+      index = choices.indexOf(choice)
+    end while
+
+    libPath = "/lib/" + libs[index] + ".so"
+    print("Loading <b>" + libPath + "</b>")
+    metaLib = meta.load(libPath)
+  end if
+
+  if not metaLib then return error("Lib not found")
+
+  // Get options if not already provided
+  // Null means provided, strings by default
+  if ip and port == 0 and typeof(lan) == "string" then
+    while not is_lan_ip(lan)
+      lan = user_input("Lan IP:")
+    end while
+  else if typeof(newPass) == "string" then
+    print("Attempt to change passwords?")
+    newPass = user_input("Input new password, enter to skip:")
+  end if
+  
+  mems = meta.scan(metaLib)
+
+  for mem in mems
+    scanRes = meta.scan_address(metaLib, mem)
+    _vals = scanRes.split("Unsafe check: ")[1:]
+    for _val in _vals
+      val = _val.split("<b>")[1].split("</b>")[0]
+
+      // Try all options until one works
+      numLoops = 1 // 1-2
+      if lan and is_lan_ip(lan) then numLoops = numLoops + 1
+      if typeof(newPass) == "string" and newPass.len then numLoops = numLoops + 1
+      i = -1
+      while i < numLoops - 1
+        i = i + 1
+        res = null
+
+        if i == 0 then
+          res = metaLib.overflow(mem, val)
+        else if is_lan_ip(lan) then
+          res = metaLib.overflow(mem, val, lan)
+        else if newPass.len then
+          res = metaLib.overflow(mem, val, newPass)
+          if res == 1 then
+            print("\n<b>  CHANGED PASSWORD TO <i>" + newPass + "</i>, SEE ABOVE ^^^</b>\n")
+            continue
+          end if
+        end if
+
+        if res then
+          vuln = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "lan": lan }
+
+          if is_lan_ip(lan) then
+            // Shell only gets router, not specified lan
+            if vuln.type == "shell" then vuln.lan = router.local_ip
+          else
+            for portObj in router.used_ports
+              if port == portObj.port_number then vuln.lan = portObj.get_lan_ip
+            end for
+          end if
+
+          objects.push(vuln)
+          break // Stop duplicate objects
+        end if
+      end while
+    end for
+  end for
+
+  return objects
+end function
+
+bankheist = function(ip)
+  router = get_router(ip)
+  netSession = meta.net_use(ip)
+  if not router or not netSession then return error("Could not connect to router at " + ip)
+
+  lans = router.devices_lan_ip
+  objects = []
+  creds = []
+
+  for lan in lans
+    if lan == router.local_ip then continue
+    print("Scanning <b>" + lan + "</b>\n")
+    objects = objects + hack(ip, 0, lan, null)
+  end for
+
+  for obj in objects
+    rootDir = null
+    if obj.type == "file" then
+      rootDir = getRootDir(obj.res)
+    else if obj.type == "computer" then
+      rootDir = obj.res.File("/")
+    else if obj.type == "shell" then
+      rootDir = obj.res.host_computer.File("/")
+    else
+      continue
+    end if
+
+    foundFiles = dirSearch(rootDir, "Bank.txt")
+
+    for found in foundFiles
+      file = found.obj
+      if file.name == "Bank.txt" and not file.is_binary and file.has_permission("r") then
+        for line in file.content.split("\n")
+          if line.len and line.indexOf(":") != null then creds.push(line)
+        end for
+      end if
+    end for
+  end for
+
+  if creds.len then
+    creds = removeDuplicateStrs(creds)
+    saveDir = "/" + active_user + "/msf/"
+    filename = "banks.txt"
+    if active_user != "root" then saveDir = "/home" + saveDir
+    savePath = saveDir + filename
+
+    comp = get_shell.host_computer
+    comp.touch(saveDir, filename)
+    dumpFile = comp.File(savePath)
+    if not file then return error("Could not load file at " + savePath)
+
+    res = dumpFile.set_content(dumpFile.content + "\n" + creds.join("\n"))
+    clear_screen
+    if res == 1 then
+      print("Appended to file at " + savePath)
+    else
+      error(res)
+    end if
+  else
+    error("No bank credential files found")
+  end if
+end function
+
+use = function(vuln)
+  if vuln.type == "file" then
+    useFile(getRootDir(vuln.res))
+  else if vuln.type == "computer" then
+    useComputer(vuln.res)
+  else if vuln.type == "shell" then
+    useShell(vuln.res)
+  end if
+end function
+
+useFile = function(file)
+  commands = UNIVERSAL_COMMANDS + FILE_COMMANDS
+  command = ""
+
+  while not command == "exit"
+    comm = command.split(" ")[0].lower
+    args = ""
+    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
+
+    if comm == "help" then
+      printHelpCommands(commands)
+    else if handleUniversalCommands(comm, args) then
+    else if handleFileCommands(file, comm, args) then
+    end if
+
+    command = user_input(userInputStr("File"))
+    HISTORY.push(current_date + " :: " + command)
+  end while
+end function
+
+useComputer = function(comp)
+  commands = UNIVERSAL_COMMANDS + FILE_COMMANDS + COMP_COMMANDS
+  command = ""
+  file = comp.File("/")
+
+  while not command == "exit"
+    comm = command.split(" ")[0].lower
+    args = ""
+    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
+
+    if comm == "help" then
+      printHelpCommands(commands)
+    else if handleUniversalCommands(comm, args) then
+    else if handleFileCommands(file, comm, args) then
+    else if handleComputerCommands(comp, comm, args) then
+    end if
+
+    command = user_input(userInputStr("Computer"))
+    HISTORY.push(current_date + " :: " + command)
+  end while
+end function
+
+useShell = function(shell)
+  //TODO: Only add REMOTE_SHELL_COMMANDS if actually remote
+  commands = UNIVERSAL_COMMANDS + FILE_COMMANDS + COMP_COMMANDS + SHELL_COMMANDS + REMOTE_SHELL_COMMANDS
+  command = ""
+  comp = shell.host_computer
+  file = comp.File("/")
+
+  while not command == "exit"
+    comm = command.split(" ")[0].lower
+    args = ""
+    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
+
+    if comm == "help" then
+      printHelpCommands(commands)
+    else if handleUniversalCommands(comm, args) then
+    else if handleFileCommands(file, comm, args) then
+    else if handleComputerCommands(comp, comm, args) then
+    else if handleShellCommands(shell, comm, args) then
+    else if handleRemoteShellCommands(shell, comm, args) then
+    end if
+
+    command = user_input(userInputStr("Shell"))
+    HISTORY.push(current_date + " :: " + command)
+  end while
+end function
+
+handleUniversalCommands = function(comm, args = "")
+  handled = true
+  if comm == "clear" or comm == "cls" then
+    clear_screen
+  else if comm == "md5" then
+    res = md5(args)
+    hr = createHr(res.len)
+    print(hr + res + hr)
+  else if comm == "decipher" or comm == "dec" then
+    decipher(args)
+  else if comm == "history" then
+    hr = createHr(getLongestStr(HISTORY).len)
+    print(hr + HISTORY.join("\n") + hr)
+  else if comm == "ifconfig" then
+    ifconfig
+  else
+    handled = false
+  end if
+  return handled
+end function
+
+handleFileCommands = function(file, comm, args = "")
+  handled = true
+  if comm == "cat" and args.len then
+    cat(file, args)
+  else if comm == "find" then
+    find(file, args)
+  else if comm == "ls" and args.len then
+    ls(file, args)
+  else if comm == "delete" and args.len then
+    deleteFile(file, args)
+  else if comm == "edit" and args.len then
+    editFile(file, args)
+  else if comm == "copy" and args.len then
+    copyFile(file, args)
+  else if comm == "dump" then
+    dump(file, true)
+  else
+    handled = false
+  end if
+  return handled
+end function
+
+handleComputerCommands = function(comp, comm, args = "")
+  handled = true
+  if comm == "chpass" and args.len then
+    changePassword(comp, args)
+  else if comm == "ps" then
+    ps(comp)
+  else if comm == "kill" then
+    kill(comp, args)
+  else if comm == "touch" then
+    touch(comp, args)
+  else if comm == "mkdir" then
+    mkdir(comp, args)
+  else if comm == "userdel" then
+    deleteUser(comp, args)
+  else
+    handled = false
+  end if
+  return handled
+end function
+
+handleShellCommands = function(shell, comm, args = "")
+  handled = true
+  if comm == "shell" and user_input("Hit enter to confirm") == "" then
+    shell.start_terminal
+  else if comm == "run" and args.len then
+    run(shell, args)
+  else
+    handled = false
+  end if
+  return handled
+end function
+
+handleRemoteShellCommands = function(shell, comm, args = "")
+  handled = true
+  if comm == "upload" then
+    scp(get_shell, shell, args)
+  else if comm == "download" and args.len then
+    scp(shell, get_shell, args)
+  else if comm == "pivot" then
+    pivot(shell)
+  else
+    handled = false
+  end if
+  return handled
+end function
+
+// File commands
+//-----------------------------------------
+cat = function(rootDir, args)
+  foundFiles = dirSearch(rootDir, args.split("/")[-1])
+  foundFile = null
+
+  for found in foundFiles
+    if found.obj.path == args then foundFile = found.obj
+  end for
+
+  if foundFile then
+    if foundFile.permissions[0] == "d" then
+      error("File is a directory")
+    else if foundFile.is_binary then
+      error("File is binary")
+    else if not foundFile.has_permission("r") then
+      error("Permission denied")
+    else
+      hr = createHr(getLongestStr(foundFile.content.split("\n")).len)
+      if hr == "" then hr = "========"
+      print(hr + foundFile.content + hr)
+    end if
+  else
+    error("File not found")
+  end if
+end function
+
+find = function(rootDir, args = "all")
+  if args == "" then args = "all"
+  results = dirSearch(rootDir, args)
+
+  if results.len then
+    strings = []
+    for result in results
+      strings.push(result.desc)
+    end for
+
+    heading = "PERMS PATH OWNER GROUP SIZE\n"
+    print(format_columns(heading + strings.join("\n")))
+  else
+    print("No files found")
+  end if
+end function
+
+ls = function(rootDir, args)
+  foundFiles = dirSearch(rootDir)
+  filteredFiles = []
+
+  for found in foundFiles
+    if found.obj.path.indexOf(args) == 0 then filteredFiles.push(found.desc)
+  end for
+
+  if filteredFiles.len then
+    heading = "PERMS PATH OWNER GROUP SIZE\n"
+    print(format_columns(heading + filteredFiles.join("\n")))
+  else
+    print("File not found")
+  end if
+end function
+
+deleteFile = function(rootDir, path)
+  foundFiles = dirSearch(rootDir, path.split("/")[-1])
+  foundFile = null
+
+  for found in foundFiles
+    if found.obj.path == path then foundFile = found.obj
+  end for
+
+  if foundFile then
+    err = foundFile.delete
+    if not err.len then
+      print("Deleted " + path)
+    else
+      error(err)
+    end if
+  else
+    error("File not found")
+  end if
+end function
+
+editFile = function(rootDir, path)
+  foundFiles = dirSearch(rootDir, path.split("/")[-1])
+  foundFile = null
+
+  for found in foundFiles
+    if found.obj.path == path then foundFile = found.obj
+  end for
+
+  if foundFile then
+    if foundFile.has_permission("w") then
+      choice = user_input("[1] Append\n[2] Overwrite\n>")
+      if choice == "1" then
+        newContent = user_input(userInputStr("Append"))
+        res = foundFile.set_content(foundFile.content + "\n" + newContent)
+        if res == 1 then
+          print("Appended file")
+        else
+          error(res)
+        end if
+      else if choice == "2" then
+        newContent = user_input(userInputStr("Overwrite"))
+        res = foundFile.set_content(newContent)
+        if res == 1 then
+          print("Appended file")
+        else
+          error(res)
+        end if
+      end if
+    else
+      error("No write permissions")
+    end if
+  else
+    error("File not found")
+  end if
+end function
+
+copyFile = function(rootDir, args)
+  split = args.split(" ")
+  if not split.len == 2 then return error("Usage: <b>copy [remote file] [host file]")
+  remotePath = split[0]
+  hostPath = split[1]
+
+  foundFiles = dirSearch(rootDir, remotePath.split("/")[-1])
+  foundFile = null
+
+  for found in foundFiles
+    if found.obj.path == remotePath then foundFile = found.obj
+  end for
+
+  if foundFile then
+    if foundFile.has_permission("r") then
+      comp = get_shell.host_computer
+
+      comp.touch(hostPath.split("/")[:-1].join("/"), hostPath.split("/")[-1])
+      hostFile = comp.File(hostPath)
+      if not hostFile then return error("Can't create file at " + hostPath)
+
+      content = foundFile.content
+      if hostFile.content then content = hostFile.content + "\n" + content
+      res = hostFile.set_content(content)
+      if res == 1 then
+        print("File copied to host machine")
+      else
+        error(res)
+      end if
+    else
+      error("No read permissions")
+    end if
+  else
+    error("File not found")
+  end if
+end function
+
+dump = function(rootDir, saveToFile = false)
+  queries = ["Bank.txt","Mail.txt","passwd"]
+  creds = []
+  for q in queries
+    foundFiles = dirSearch(rootDir, q)
+
+    for found in foundFiles
+      file = found.obj
+      if file.name == q and not file.is_binary and file.has_permission("r") then
+        for line in file.content.split("\n")
+          if line.len and line.indexOf(":") != null then creds.push(line)
+        end for
+      end if
+    end for
+  end for
+
+  if not saveToFile then return creds
+
+  if creds.len then
+    saveDir = "/" + active_user + "/msf/"
+    filename = "dump.txt"
+    if active_user != "root" then saveDir = "/home" + saveDir
+    savePath = saveDir + filename
+
+    comp = get_shell.host_computer
+    comp.touch(saveDir, filename)
+    dumpFile = comp.File(savePath)
+    if not file then return error("Could not load file at " + savePath)
+
+    hr = createHr(getLongestStr(creds).len)
+    res = dumpFile.set_content(dumpFile.content + hr + creds.join("\n"))
+    if res == 1 then
+      print("Appended to file at " + savePath)
+    else
+      error(res)
+    end if
+  else
+    error("No credential files found")
+  end if
+end function
+
+// Computer commands
+//-----------------------------------------
+changePassword = function(comp, args)
+  split = args.split(" ")
+  if split.len == 2 then
+    user = split[0]
+    pass = split[1]
+    if comp.change_password(user, pass) then
+      print("Changed " + user + " password to " + pass)
+    else
+      error("Could not change password for " + user)
+    end if
+  else
+    return error("Usage: <b>chpass [user] [new pass]</b>")
+  end if
+end function
+
+ps = function(comp)
+  print("\n" + comp.show_procs)
+end function
+
+kill = function(comp, pid)
+  if not pid.len then return error("Usage: <b>kill [pid]</b>")
+  res = comp.close_program(pid)
+  if res == 1 then
+    print("Killed " + pid)
+  else
+    error("Process not found")
+  end if
+end function
+
+touch = function(comp, args)
+  split = args.split(" ")
+  if not split.len == 2 then return error("Usage: <b>touch [path] [filename]</b>")
+  res = comp.touch(split[0], split[1])
+  if res == 1 then
+    print("Created file")
+  else
+    error(res)
+  end if
+end function
+
+mkdir = function(comp, dirPath)
+  split = dirPath.split("/")
+  path = split[:-1].join("/")
+  dir = split[-1]
+
+  res = comp.create_folder(path, dir)
+  if res then
+    print("Created " + dirPath)
+  else
+    error("Could not create " + dirPath)
+  end if
+end function
+
+deleteUser = function(comp, user)
+  if not user then return error("Usage: <b>userdel [user]</b>")
+  delHome = user_input("Delete home folder? y/n:").lower == "y"
+  res = comp.delete_user(user, delHome)
+  if res == 1 then
+    print("User deleted")
+  else if typeof(res) == "string" then
+    error(res)
+  else
+    error("Could not delete user")
+  end if
+end function
+
+// Shell commands
+//-----------------------------------------
+run = function(shell, args)
+  split = args.split(" ")
+  _args = ""
+  if split.len > 1 then _args = split[1:].join(" ")
+  res = shell.launch(split[0], _args)
+  if res == null then
+    print("Ran " + args)
+  else
+    error("Could not run " + args)
+  end if
+end function
+
+scp = function(host, remote, args)
+  split = args.split(" ")
+  if split.len != 2 then return error("Usage: <b>scp [from/path] [to/dir]")
+
+  res = host.scp(split[0], split[1], remote)
+  if res == 1 then
+    return 1
+  end if
+
+  error(res)
+  return 0
+end function
+
+pivot = function(shell)
+  paths = [program_path,"/lib/metaxploit.so"]
+  targetDir = "/home/guest"
+
+  while 1
+    print("Files to upload:\n" + paths.join("\n"))
+    newPath = user_input("Input another path, enter when done:")
+    if newPath == "" then break
+    paths.push(newPath)
+  end while
+
+  newPath = user_input("Target dir, default " + targetDir + ":")
+  if newPath != "" then targetDir = newPath
+
+  count = 0
+  for path in paths
+    count = count + scp(get_shell, shell, [path,targetDir].join(" "))
+  end for
+
+  print("Uploaded " + count + " files to " + targetDir)
+end function
+
+
+HISTORY = []
+
+UNIVERSAL_COMMANDS = []
+UNIVERSAL_COMMANDS.push({ "title": "clear", "desc": "Clear the terminal" })
+UNIVERSAL_COMMANDS.push({ "title": "md5 [string]", "desc": "Create MD5 hash of provided string" })
+UNIVERSAL_COMMANDS.push({ "title": "decipher [user:hash]", "desc": "Decipher MD5 hash of provided string" })
+UNIVERSAL_COMMANDS.push({ "title": "ifconfig", "desc": "See local connection info" })
+UNIVERSAL_COMMANDS.push({ "title": "history", "desc": "Print command history" })
+
+MAIN_COMMANDS = []
+MAIN_COMMANDS.push({ "title": "[target ip or url]", "desc": "Start hacking the specified target" })
+MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" })
+MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
+
+REMOTE_COMMANDS = []
+REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
+REMOTE_COMMANDS.push({ "title": "whois", "desc": "Get whois info" })
+REMOTE_COMMANDS.push({ "title": "hack [port]", "desc": "Scan port for vulnerabilities" })
+REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
+REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
+REMOTE_COMMANDS.push({ "title": "bankheist", "desc": "Get bank creds from machines connected to router" })
+
+LOCAL_COMMANDS = []
+LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabilities" })
+LOCAL_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
+LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
+
+FILE_COMMANDS = []
+FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Print contents of a file" })
+FILE_COMMANDS.push({ "title": "find [query?]", "desc": "Show all files, or files matching query" })
+FILE_COMMANDS.push({ "title": "ls [path]", "desc": "Show files in a directory (recursive)" })
+FILE_COMMANDS.push({ "title": "delete [file]", "desc": "Delete a file" })
+FILE_COMMANDS.push({ "title": "edit [file]", "desc": "Append or overwrite a file" })
+FILE_COMMANDS.push({ "title": "copy [remote file] [host file]", "desc": "Copy text file contents to local file (append)" })
+FILE_COMMANDS.push({ "title": "dump", "desc": "Copy passwd, Bank, and Mail contents to host" })
+
+COMP_COMMANDS = []
+COMP_COMMANDS.push({ "title": "chpass [user] [new pass]", "desc": "Change a password (root only)" })
+COMP_COMMANDS.push({ "title": "ps", "desc": "Show running processes" })
+COMP_COMMANDS.push({ "title": "kill [pid]", "desc": "Kill a process" })
+COMP_COMMANDS.push({ "title": "touch [path] [filename]", "desc": "Create a text file" })
+COMP_COMMANDS.push({ "title": "mkdir [path/to/dir]", "desc": "Create a new directory" })
+COMP_COMMANDS.push({ "title": "userdel [user]", "desc": "Delete a user (root only)" })
+
+SHELL_COMMANDS = []
+SHELL_COMMANDS.push({ "title": "run [file] [args?]", "desc": "Run a program on the machine" })
+SHELL_COMMANDS.push({ "title": "shell", "desc": "Launch interactive shell" })
+
+REMOTE_SHELL_COMMANDS = []
+REMOTE_SHELL_COMMANDS.push({ "title": "upload [from/path] [to/dir]", "desc": "Upload file to remote" })
+REMOTE_SHELL_COMMANDS.push({ "title": "download [from/path] [to/dir]", "desc": "Download file to host" })
+REMOTE_SHELL_COMMANDS.push({ "title": "pivot", "desc": "Upload necessary tools to target" })
+
+meta = loadLibrary("metaxploit.so", true)
+if not meta then exit
+
+// pass = "fucktrump"
+// if user_input("Password:") != pass then selfDestruct
+
+runMain()
