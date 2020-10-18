@@ -1,14 +1,30 @@
 // Util functions
 //-----------------------------------------
-loadLibrary = function(libFileName, search)
-	paths=[""]
-	if search then paths = [get_shell.host_computer.current_path, "/lib", "/bin", "/usr/bin"]
+loadLibrary = function(libFileName)
+	paths = [get_shell.host_computer.current_path, "/lib"]
 	for p in paths
 		lib = include_lib(p + "/" + libFileName)
 		if lib then return lib
 	end for
 	error("Could not find requested library: " + libFileName)
 	return false
+end function
+
+getMetaVersion = function()
+  paths = [get_shell.host_computer.current_path, "/lib"]
+  path = null
+	for p in paths
+    _p = p + "/" + "metaxploit.so"
+		lib = include_lib(_p)
+		if lib then
+      path = _p
+      break
+    end if
+	end for
+  if not path then return
+	
+  metaMetaLib = meta.load(path)
+  return metaMetaLib.version
 end function
 
 userInputStr = function(text)
@@ -188,7 +204,7 @@ end function
 // General functions
 //-----------------------------------------
 decipher = function(str)
-  crypto = loadLibrary("crypto.so", true)
+  crypto = loadLibrary("crypto.so")
   if not crypto then return
 
   split = str.split(":")
@@ -1061,10 +1077,11 @@ REMOTE_SHELL_COMMANDS.push({ "title": "upload [from/path] [to/dir]", "desc": "Up
 REMOTE_SHELL_COMMANDS.push({ "title": "download [from/path] [to/dir]", "desc": "Download file to host" })
 REMOTE_SHELL_COMMANDS.push({ "title": "pivot", "desc": "Upload necessary tools to target" })
 
-meta = loadLibrary("metaxploit.so", true)
+meta = loadLibrary("metaxploit.so")
 if not meta then exit
 
 // pass = "fucktrump"
 // if user_input("Password:") != pass then selfDestruct
 
+print("<color=#ffffff>Using metaxploit v" + getMetaVersion + "</color>")
 runMain()
