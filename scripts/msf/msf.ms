@@ -1076,7 +1076,19 @@ pivot = function(shell)
 
   count = 0
   for path in paths
+    // Make usable as guest on target
+    fromFile = get_shell.host_computer.File(path)
+    origPerms = "---"
+    if fromFile then
+      origPerms = fromFile.permissions[-3:] // "r-x"
+      fromFile.chmod("o+wrx")
+    end if
     count = count + scp(get_shell, shell, [path,targetDir].join(" "))
+
+    // Restore perms
+    fromFile.chmod("o-wrx")
+    origPerms = origPerms.replace("-", "")
+    if origPerms.len then fromFile.chmod("o+" + origPerms)
   end for
 
   print(_white("Uploaded " + count + " files to " + targetDir))
