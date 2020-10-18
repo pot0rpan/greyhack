@@ -27,8 +27,41 @@ getMetaVersion = function()
   return metaMetaLib.version
 end function
 
+_colorStr = function(s, c)
+  o = []
+  for line in s.split("\n")
+    o.push("<color=#" + c + ">" + line + "</color>")
+  end for
+  return o.join("\n")
+end function
+
+_blue = function(s)
+  return _colorStr(s, "4488ff")
+end function
+
+_white = function(s)
+  return _colorStr(s, "ffffff")
+end function
+
+_grey = function(s)
+  return _colorStr(s, "bbbbbb")
+end function
+
+_red = function(s)
+  return _colorStr(s, "ff4488")
+end function
+
+_bold = function(s)
+  return "<b>" + s + "</b>"
+end function
+
+printHeader = function()
+  print(_white(_bold("[TBD] by Pot")))
+  print(_grey("Using metaxploit v" + getMetaVersion))
+end function
+
 userInputStr = function(text)
-  return "<color=#4488ff>msf <color=#00ff00>[" + text.upper + "]</color> > </color>"
+  return _blue("msf " + _white("[" + text.upper + "]") + " > ")
 end function
 
 isAParam = function(paramType)
@@ -39,12 +72,12 @@ isAParam = function(paramType)
 end function
 
 error = function(str, _exit = false)
-	print("<color=#FF2222><b>  ERROR: </b></color>" + str)
+  print(_red(_bold("  ERROR:  ")) + _grey(str))
   if _exit then exit
 end function
 
 info = function(str)
-	if isAParam("-v") then print("<i>  Info: " + str + "</i>")
+	if isAParam("-v") then print(_grey("<i>  Info: " + str + "</i>"))
 end function
 
 padSpaces = function(str, len, char=" ")
@@ -69,7 +102,7 @@ printHelpCommands = function(commands = [])
 
   strs = []
   for command in commands
-    strs.push("<b>" + padSpaces(command.title, maxLen) + "</b> -> " + command.desc)
+    strs.push(_bold(" " + _white(padSpaces(command.title, maxLen))) + _blue(" -> ") + _grey(command.desc))
   end for
   strs = [""] + strs + [""]
   print(strs.join("\n"))
@@ -162,7 +195,7 @@ printObjects = function(objects, isLocal = false)
   
   out = format_columns(heading + objStrs.join("\n"))
   hr = createHr(getLongestStr(out.split("\n")).len)
-  print(hr + out + hr)
+  print(hr + _white(out) + hr)
 end function
 
 createHr = function(len = 24, sep = "=", newLines = true)
@@ -170,8 +203,14 @@ createHr = function(len = 24, sep = "=", newLines = true)
   for i in range(1, len)
     hr = hr + sep
   end for
+  hr = _grey(hr)
   if newLines then hr = "\n" + hr + "\n"
   return hr
+end function
+
+max = function(a, b)
+  if a > b then return a
+  return b
 end function
 
 getLongestStr = function(list)
@@ -207,7 +246,7 @@ end function
 
 selfDestruct = function()
   get_shell.host_computer.File(program_path).delete
-  exit("<color=#ff0000><b>SELF DESTRUCT INITIATED</b></color>")
+  exit(_red(_bold("SELF DESTRUCT INITIATED")))
 end function
 
 // General functions
@@ -284,19 +323,19 @@ nmap = function(ip)
 
   portsStrs = removeDuplicateStrs(portsStrs)
 
-  print("\n<b>" + router.essid_name + "</b> (" + router.bssid_name + ")")
-  print("<b>Public IP: " + ip + "  Private IP: " + router.local_ip + "</b>")
-  print(whois(ip))
+  print("\n" + _white(_bold(router.essid_name)) + _grey(" (" + router.bssid_name + ")"))
+  print(_white(_bold("Public IP: " + ip + "  Private IP: " + router.local_ip)))
+  print(_grey(whois(ip)))
 
   heading = "PORT FORWARDED OPEN SERVICE VERSION LAN\n"
-  print("\n" + format_columns(heading + portsStrs.join("\n")) + "\n")
+  print("\n" + _white(format_columns(heading + portsStrs.join("\n"))) + "\n")
 end function
 
 ifconfig = function()
   router = get_router
-  print("\n<b>" + router.essid_name + "</b> (" + router.bssid_name + ")")
-  print("Public IP: <b>" + router.public_ip + "</b>")
-  print("Private IP: <b>" + router.local_ip + "</b>\n")
+  print("\n" + _white(_bold(router.essid_name)) + _grey(" (" + router.bssid_name + ")"))
+  print(_white("Public IP: " + _bold(router.public_ip)))
+  print(_white("Private IP: " + _bold(router.local_ip) + "\n "))
 end function
 
 // Main loops and handlers
@@ -346,7 +385,7 @@ runRemote = function(target)
     else if comm == "nmap" then
       nmap(ip)
     else if comm == "whois" then
-      print(whois(ip))
+      print("\n" + _white(whois(ip)) + "\n")
     else if comm == "hack" and args.len then
       objects = removeDuplicateObjs(objects + hack(ip, args.to_int))
       printObjects(objects)
@@ -421,7 +460,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     end while
 
     libPath = "/lib/" + libs[index] + ".so"
-    print("Loading <b>" + libPath + "</b>")
+    print(_white("Loading " + _bold(libPath)))
     metaLib = meta.load(libPath)
   end if
 
@@ -431,11 +470,11 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   // Null means provided, strings by default
   if ip and port == 0 and typeof(lan) == "string" then
     while not is_lan_ip(lan)
-      lan = user_input("Lan IP:")
+      lan = user_input(_white("Lan IP > "))
     end while
   else if typeof(newPass) == "string" then
-    print("Attempt to change passwords?")
-    newPass = user_input("Input new password, enter to skip:")
+    print(_white("Attempt to change passwords?"))
+    newPass = user_input(_white("Input new password, enter to skip > "))
   end if
   
   mems = meta.scan(metaLib)
@@ -462,7 +501,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
         else if newPass.len then
           res = metaLib.overflow(mem, val, newPass)
           if res == 1 then
-            print("\n<b>  CHANGED PASSWORD TO <i>" + newPass + "</i>, SEE ABOVE ^^^</b>\n")
+            print("\n" + _blue(_bold("CHANGED PASSWORD TO <i>" + newPass + "</i>, SEE ABOVE ^^^")) + "\n")
             continue
           end if
         end if
@@ -500,7 +539,7 @@ loot = function(ip)
 
   for lan in lans
     if lan == router.local_ip then continue
-    print("Scanning <b>" + lan + "</b>\n")
+    print(_white("Scanning " + _bold(lan) + "\n"))
     objects = objects + hack(ip, 0, lan, null)
   end for
 
@@ -543,7 +582,7 @@ loot = function(ip)
     res = dumpFile.set_content(dumpFile.content + "\n" + creds.join("\n"))
     clear_screen
     if res == 1 then
-      print("\nAppended " + creds.len +" new accounts to file at " + savePath)
+      print("\n" + _white("Appended " + creds.len +" new accounts to file at " + savePath))
     else
       error(res)
     end if
@@ -639,12 +678,12 @@ handleUniversalCommands = function(comm, args = "")
   else if comm == "md5" then
     res = md5(args)
     hr = createHr(res.len)
-    print(hr + res + hr)
+    print(hr + _white(res) + hr)
   else if comm == "decipher" or comm == "dec" then
     decipher(args)
   else if comm == "history" then
     hr = createHr(getLongestStr(HISTORY).len)
-    print(hr + HISTORY.join("\n") + hr)
+    print(hr + _white(HISTORY.join("\n")) + hr)
   else if comm == "ifconfig" then
     ifconfig
   else
@@ -697,7 +736,7 @@ end function
 
 handleShellCommands = function(shell, comm, args = "")
   handled = true
-  if comm == "shell" and user_input("Hit enter to confirm") == "" then
+  if comm == "shell" and user_input(_red("Hit enter to confirm")) == "" then
     shell.start_terminal
   else if comm == "run" and args.len then
     run(shell, args)
@@ -736,9 +775,8 @@ cat = function(rootDir, args)
     else if not foundFile.has_permission("r") then
       error("Permission denied")
     else
-      hr = createHr(getLongestStr(foundFile.content.split("\n")).len)
-      if hr == "" then hr = "========"
-      print(hr + foundFile.content + hr)
+      hr = createHr(max(getLongestStr(foundFile.content.split("\n")).len, 8))
+      print(hr + _white(foundFile.content) + hr)
     end if
   else
     error("File not found")
@@ -755,10 +793,10 @@ find = function(rootDir, args = "all")
       strings.push(result.desc)
     end for
 
-    heading = "PERMS PATH OWNER GROUP SIZE\n"
-    print(format_columns(heading + strings.join("\n")))
+    heading = " \nPERMS PATH OWNER GROUP SIZE\n"
+    print(_white(format_columns(heading + strings.join("\n"))))
   else
-    print("No files found")
+    error("No files found")
   end if
 end function
 
@@ -771,10 +809,10 @@ ls = function(rootDir, args)
   end for
 
   if filteredFiles.len then
-    heading = "PERMS PATH OWNER GROUP SIZE\n"
-    print(format_columns(heading + filteredFiles.join("\n")))
+    heading = " \nPERMS PATH OWNER GROUP SIZE\n"
+    print(_white(format_columns(heading + filteredFiles.join("\n"))))
   else
-    print("File not found")
+    error("File not found")
   end if
 end function
 
@@ -784,7 +822,7 @@ deleteFile = function(rootDir, path)
   if foundFile then
     err = foundFile.delete
     if not err.len then
-      print("Deleted " + path)
+      print(_white("Deleted " + _bold(path)))
       return 1
     else
       error(err)
@@ -805,7 +843,7 @@ editFile = function(rootDir, path)
         newContent = user_input(userInputStr("Append"))
         res = foundFile.set_content(foundFile.content + "\n" + newContent)
         if res == 1 then
-          print("Appended file")
+          print(_white("Appended file"))
         else
           error(res)
         end if
@@ -813,7 +851,7 @@ editFile = function(rootDir, path)
         newContent = user_input(userInputStr("Overwrite"))
         res = foundFile.set_content(newContent)
         if res == 1 then
-          print("Appended file")
+          print(_white("Overwrote file"))
         else
           error(res)
         end if
@@ -828,7 +866,7 @@ end function
 
 copyFile = function(rootDir, args)
   split = args.split(" ")
-  if not split.len == 2 then return error("Usage: <b>copy [remote file] [host file]")
+  if not split.len == 2 then return error("Usage: " + _bold("copy [remote file] [host file]"))
   remotePath = split[0]
   hostPath = split[1]
 
@@ -846,7 +884,7 @@ copyFile = function(rootDir, args)
       if hostFile.content then content = hostFile.content + "\n" + content
       res = hostFile.set_content(content)
       if res == 1 then
-        print("File copied to host machine")
+        print(_white("File copied to host machine"))
       else
         error(res)
       end if
@@ -885,12 +923,12 @@ dump = function(rootDir, saveToFile = false)
     comp = get_shell.host_computer
     comp.touch(saveDir, filename)
     dumpFile = comp.File(savePath)
-    if not file then return error("Could not load file at " + savePath)
+    if not file then return error("Could not load file at " + _bold(savePath))
 
     hr = createHr(getLongestStr(creds).len)
     res = dumpFile.set_content(dumpFile.content + hr + creds.join("\n"))
     if res == 1 then
-      print("Appended to file at " + savePath)
+      print(_white("Appended to file at " + _bold(savePath)))
     else
       error(res)
     end if
@@ -907,24 +945,24 @@ changePassword = function(comp, args)
     user = split[0]
     pass = split[1]
     if comp.change_password(user, pass) then
-      print("Changed " + user + " password to " + pass)
+      print(_white("Changed " + user + " password to " + pass))
     else
       error("Could not change password for " + user)
     end if
   else
-    return error("Usage: <b>chpass [user] [new pass]</b>")
+    return error("Usage: " + _bold("chpass [user] [new pass]"))
   end if
 end function
 
 ps = function(comp)
-  print("\n" + comp.show_procs)
+  print("\n" + _white(comp.show_procs) + "\n")
 end function
 
 kill = function(comp, pid)
   if not pid.len then return error("Usage: <b>kill [pid]</b>")
   res = comp.close_program(pid)
   if res == 1 then
-    print("Killed " + pid)
+    print(_white("Killed " + _bold(pid)))
   else
     error("Process not found")
   end if
@@ -935,7 +973,7 @@ touch = function(comp, args)
   if not split.len == 2 then return error("Usage: <b>touch [path] [filename]</b>")
   res = comp.touch(split[0], split[1])
   if res == 1 then
-    print("Created file")
+    print(_white("Created file"))
   else
     error(res)
   end if
@@ -948,18 +986,18 @@ mkdir = function(comp, dirPath)
 
   res = comp.create_folder(path, dir)
   if res then
-    print("Created " + dirPath)
+    print(_white("Created " + dirPath))
   else
     error("Could not create " + dirPath)
   end if
 end function
 
 deleteUser = function(comp, user)
-  if not user then return error("Usage: <b>userdel [user]</b>")
-  delHome = user_input("Delete home folder? y/n:").lower == "y"
+  if not user then return error("Usage: " + _bold("userdel [user]"))
+  delHome = user_input(_white("Delete home folder? y/n > ")).lower == "y"
   res = comp.delete_user(user, delHome)
   if res == 1 then
-    print("User deleted")
+    print(_white("User " + _bold(user) + " deleted"))
   else if typeof(res) == "string" then
     error(res)
   else
@@ -975,7 +1013,7 @@ run = function(shell, args)
   if split.len > 1 then _args = split[1:].join(" ")
   res = shell.launch(split[0], _args)
   if res == null then
-    print("Ran " + args)
+    print(_white("Ran " + _bold(args)))
   else
     error("Could not run " + args)
   end if
@@ -983,7 +1021,7 @@ end function
 
 scp = function(host, remote, args)
   split = args.split(" ")
-  if split.len != 2 then return error("Usage: <b>scp [from/path] [to/dir]")
+  if split.len != 2 then return error("Usage: " + _bold("scp [from/path] [to/dir]"))
 
   res = host.scp(split[0], split[1], remote)
   if res == 1 then
@@ -999,13 +1037,13 @@ pivot = function(shell)
   targetDir = "/home/guest"
 
   while 1
-    print("Files to upload:\n" + paths.join("\n"))
-    newPath = user_input("Input another path, enter when done:")
+    print(_grey("Files to upload:\n" + paths.join("\n")))
+    newPath = user_input(_white("Input another path, enter when done > "))
     if newPath == "" then break
     paths.push(newPath)
   end while
 
-  newPath = user_input("Target dir, default " + targetDir + ":")
+  newPath = user_input(_white("Target dir, default " + targetDir + " > "))
   if newPath != "" then targetDir = newPath
 
   count = 0
@@ -1013,7 +1051,7 @@ pivot = function(shell)
     count = count + scp(get_shell, shell, [path,targetDir].join(" "))
   end for
 
-  print("Uploaded " + count + " files to " + targetDir)
+  print(_white("Uploaded " + count + " files to " + targetDir))
 end function
 
 // Malicious commands
@@ -1021,12 +1059,13 @@ end function
 nukeMachine = function(file)
   paths = ["/boot","/bin/sudo","/bin/cd","/bin/ls","/bin/pwd","/server","/Public","/var","/lib","/etc/passwd"]
   count = 0
+  if user_input(_red(_bold("Hit enter to confirm"))).len != 0 then return
   for p in paths
-    print("Deleting <b>" + p + "</b>")
+    print(_white("Deleting " + _bold(p)))
     count = count + deleteFile(file, p)
   end for
   if count then
-    print("Connect with shell and run <b>reboot</b> to finish it off")
+    print(_grey("Connect with shell and run <b>reboot</b> to finish it off"))
   else
     error("Insufficient privileges")
   end if
@@ -1093,5 +1132,5 @@ if not meta then exit
 // pass = "fucktrump"
 // if user_input("Password:") != pass then selfDestruct
 
-print("<color=#ffffff>Using metaxploit v" + getMetaVersion + "</color>")
-runMain()
+printHeader
+runMain
