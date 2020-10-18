@@ -478,18 +478,21 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     choices = ["init","kernel","net","crypto","meta"]
     index = -1
 
-    while index < 0
-      choice = user_input("Lib name:")
-      if choice == "exit" then return
-      index = choices.indexOf(choice)
-    end while
+    choice = user_input("Lib name:")
+    if choice == "exit" then return objects
+    index = choices.indexOf(choice)
+    libName = choice
+    if index >= 0 then libName = libs[index] + ".so"
 
-    libPath = "/lib/" + libs[index] + ".so"
+    libPath = "/lib/" + libName
     print(_white("Loading " + _bold(libPath)))
     metaLib = meta.load(libPath)
   end if
 
-  if not metaLib then return error("Lib not found")
+  if not metaLib then
+    error("Lib not found")
+    return objects
+  end if
 
   // Get options if not already provided
   // Null means provided, strings by default
