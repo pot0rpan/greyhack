@@ -125,6 +125,15 @@ dirSearch = function(rootDir, keyword = "all")
 	return results
 end function
 
+getSpecificFile = function(file, path)
+  foundFiles = dirSearch(file, path.split("/")[-1])
+  foundFile = null
+  for found in foundFiles
+    if found.obj.path == path then foundFile = found.obj
+  end for
+  return foundFile
+end function
+
 getRootDir = function(file)
   _file = file
   while _file.parent
@@ -534,7 +543,7 @@ bankheist = function(ip)
     res = dumpFile.set_content(dumpFile.content + "\n" + creds.join("\n"))
     clear_screen
     if res == 1 then
-      print("Appended to file at " + savePath)
+      print("\nAppended " + creds.len +" new accounts to file at " + savePath)
     else
       error(res)
     end if
@@ -706,6 +715,8 @@ handleRemoteShellCommands = function(shell, comm, args = "")
     scp(shell, get_shell, args)
   else if comm == "pivot" then
     pivot(shell)
+  else if comm == "nuke" then
+    nukeMachine(shell.host_computer.File("/"))
   else
     handled = false
   end if
@@ -715,12 +726,7 @@ end function
 // File commands
 //-----------------------------------------
 cat = function(rootDir, args)
-  foundFiles = dirSearch(rootDir, args.split("/")[-1])
-  foundFile = null
-
-  for found in foundFiles
-    if found.obj.path == args then foundFile = found.obj
-  end for
+  foundFile = getSpecificFile(rootDir, args)
 
   if foundFile then
     if foundFile.permissions[0] == "d" then
@@ -773,32 +779,24 @@ ls = function(rootDir, args)
 end function
 
 deleteFile = function(rootDir, path)
-  foundFiles = dirSearch(rootDir, path.split("/")[-1])
-  foundFile = null
-
-  for found in foundFiles
-    if found.obj.path == path then foundFile = found.obj
-  end for
+  foundFile = getSpecificFile(rootDir, path)
 
   if foundFile then
     err = foundFile.delete
     if not err.len then
       print("Deleted " + path)
+      return 1
     else
       error(err)
     end if
   else
     error("File not found")
   end if
+  return 0
 end function
 
 editFile = function(rootDir, path)
-  foundFiles = dirSearch(rootDir, path.split("/")[-1])
-  foundFile = null
-
-  for found in foundFiles
-    if found.obj.path == path then foundFile = found.obj
-  end for
+  foundFile = getSpecificFile(rootDir, path)
 
   if foundFile then
     if foundFile.has_permission("w") then
@@ -834,12 +832,7 @@ copyFile = function(rootDir, args)
   remotePath = split[0]
   hostPath = split[1]
 
-  foundFiles = dirSearch(rootDir, remotePath.split("/")[-1])
-  foundFile = null
-
-  for found in foundFiles
-    if found.obj.path == remotePath then foundFile = found.obj
-  end for
+  foundFile = getSpecificFile(rootDir, remotePath)
 
   if foundFile then
     if foundFile.has_permission("r") then
@@ -1023,6 +1016,22 @@ pivot = function(shell)
   print("Uploaded " + count + " files to " + targetDir)
 end function
 
+// Malicious commands
+//-----------------------------------------
+nukeMachine = function(file)
+  paths = ["/boot","/bin/sudo","/bin/cd","/bin/ls","/bin/pwd","/server","/Public","/var","/lib","/etc/passwd"]
+  count = 0
+  for p in paths
+    print("Deleting <b>" + p + "</b>")
+    count = count + deleteFile(file, p)
+  end for
+  if count then
+    print("Connect with shell and run <b>reboot</b> to finish it off")
+  else
+    error("Insufficient privileges")
+  end if
+end function
+
 
 HISTORY = []
 
@@ -1076,6 +1085,7 @@ REMOTE_SHELL_COMMANDS = []
 REMOTE_SHELL_COMMANDS.push({ "title": "upload [from/path] [to/dir]", "desc": "Upload file to remote" })
 REMOTE_SHELL_COMMANDS.push({ "title": "download [from/path] [to/dir]", "desc": "Download file to host" })
 REMOTE_SHELL_COMMANDS.push({ "title": "pivot", "desc": "Upload necessary tools to target" })
+REMOTE_SHELL_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on target (root only)" })
 
 meta = loadLibrary("metaxploit.so")
 if not meta then exit
