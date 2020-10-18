@@ -56,12 +56,12 @@ _bold = function(s)
 end function
 
 printHeader = function()
-  print(_white(_bold("[TBD] by Pot")))
+  print(_white(_bold("[STORM] by Pot")))
   print(_grey("Using metaxploit v" + getMetaVersion))
 end function
 
 userInputStr = function(text)
-  return _blue("msf " + _white("[" + text.upper + "]") + " > ")
+  return _blue("storm " + _white("[" + text.upper + "]") + " > ")
 end function
 
 isAParam = function(paramType)
@@ -270,9 +270,10 @@ end function
 nmap = function(ip)
   router = get_router(ip)
   netSession = meta.net_use(ip)
-  if not router or not netSession then return error("Could not connect to router at " + ip)
+  if not router then return error("Could not connect to router at " + ip)
 
-  routerLib = netSession.dump_lib
+  routerLib = { "version": "unknown"}
+  if netSession then routerLib = netSession.dump_lib
   portsStrs = ["0 X X router " + routerLib.version + " " + router.local_ip]
   
   for port in router.used_ports
@@ -358,6 +359,26 @@ runMain = function()
       runRemote(getRandomIp)
     else if command and (is_valid_ip(command) or is_valid_ip(nslookup(command))) then
       runRemote(command)
+    else if comm == "sessions" or comm == "sess" then
+      lines = ["ID IP OBJECTS"]
+      i = 0
+      for kv in SESSIONS
+        i = i + 1
+        lines.push("[" + i + "] " + kv.key + " " + kv.value.len)
+      end for
+      hr = createHr(getLongestStr(lines).len)
+      print(hr + _white(format_columns(lines.join("\n"))) + hr)
+    else if comm == "resume" and args.len then
+      ix = args.to_int - 1
+      ips = SESSIONS.indexes
+      if ips.hasIndex(ix) then
+        ip = SESSIONS.indexes[ix]
+        objs = SESSIONS[ip]
+        print(_white("Resuming session"))
+        runRemote(ip, objs)
+      else
+        error("Invalid session id")
+      end if
     end if
 
     command = user_input(userInputStr("Main"))
@@ -365,7 +386,7 @@ runMain = function()
   end while
 end function
 
-runRemote = function(target)
+runRemote = function(target, objs)
   commands = UNIVERSAL_COMMANDS + REMOTE_COMMANDS
   ip = target
   if not is_valid_ip(ip) then ip = nslookup(ip)
@@ -373,6 +394,7 @@ runRemote = function(target)
   if not get_router(ip) then return error("Could not connect to router at " + ip)
   command = "nmap"
   objects = []
+  if objs then objects = objs
 
   while not command == "exit"
     comm = command.split(" ")[0].lower
@@ -395,6 +417,9 @@ runRemote = function(target)
       use(objects[args.to_int - 1])
     else if comm == "loot" then
       objects = removeDuplicateObjs(objects + loot(ip))
+    else if comm == "background" or comm == "bg" then
+      SESSIONS[ip] = objects
+      return
     end if
 
     command = user_input(userInputStr("Remote"))
@@ -569,7 +594,7 @@ loot = function(ip)
 
   if creds.len then
     creds = removeDuplicateStrs(creds)
-    saveDir = "/" + active_user + "/msf/"
+    saveDir = "/" + active_user + "/storm/"
     filename = "banks.txt"
     if active_user != "root" then saveDir = "/home" + saveDir
     savePath = saveDir + filename
@@ -915,7 +940,7 @@ dump = function(rootDir, saveToFile = false)
   if not saveToFile then return creds
 
   if creds.len then
-    saveDir = "/" + active_user + "/msf/"
+    saveDir = "/" + active_user + "/storm/"
     filename = "dump.txt"
     if active_user != "root" then saveDir = "/home" + saveDir
     savePath = saveDir + filename
@@ -1073,6 +1098,7 @@ end function
 
 
 HISTORY = []
+SESSIONS = {}
 
 UNIVERSAL_COMMANDS = []
 UNIVERSAL_COMMANDS.push({ "title": "clear", "desc": "Clear the terminal" })
@@ -1085,6 +1111,8 @@ MAIN_COMMANDS = []
 MAIN_COMMANDS.push({ "title": "[target ip or url]", "desc": "Start hacking the specified target" })
 MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" })
 MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
+MAIN_COMMANDS.push({ "title": "sessions", "desc": "Show background sessions" })
+MAIN_COMMANDS.push({ "title": "resume [sess id]", "desc": "Resume a background session" })
 
 REMOTE_COMMANDS = []
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
@@ -1093,6 +1121,7 @@ REMOTE_COMMANDS.push({ "title": "hack [port]", "desc": "Scan port for vulnerabil
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack bank creds from machines connected to router" })
+REMOTE_COMMANDS.push({ "title": "background", "desc": "Background the current session" })
 
 LOCAL_COMMANDS = []
 LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabilities" })
@@ -1129,8 +1158,8 @@ REMOTE_SHELL_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on ta
 meta = loadLibrary("metaxploit.so")
 if not meta then exit
 
-// pass = "fucktrump"
-// if user_input("Password:") != pass then selfDestruct
+pass = "fucktrump"
+if user_input("Password:") != pass then selfDestruct
 
 printHeader
 runMain
