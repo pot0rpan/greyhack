@@ -354,8 +354,8 @@ runRemote = function(target)
       printObjects(objects)
     else if comm == "use" and objects.hasIndex(args.to_int - 1) then
       use(objects[args.to_int - 1])
-    else if comm == "bankheist" or comm == "bank" then
-      objects = removeDuplicateObjs(objects + bankheist(ip))
+    else if comm == "loot" then
+      objects = removeDuplicateObjs(objects + loot(ip))
     end if
 
     command = user_input(userInputStr("Remote"))
@@ -489,7 +489,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   return objects
 end function
 
-bankheist = function(ip)
+loot = function(ip)
   router = get_router(ip)
   netSession = meta.net_use(ip)
   if not router or not netSession then return error("Could not connect to router at " + ip)
@@ -1053,7 +1053,7 @@ REMOTE_COMMANDS.push({ "title": "whois", "desc": "Get whois info" })
 REMOTE_COMMANDS.push({ "title": "hack [port]", "desc": "Scan port for vulnerabilities" })
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
-REMOTE_COMMANDS.push({ "title": "bankheist", "desc": "Hack bank creds from machines connected to router" })
+REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack bank creds from machines connected to router" })
 
 LOCAL_COMMANDS = []
 LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabilities" })
