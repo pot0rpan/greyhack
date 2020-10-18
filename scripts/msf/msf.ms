@@ -357,7 +357,7 @@ runMain = function()
       runLocal
     else if comm == "random" or comm == "rand" then
       runRemote(getRandomIp)
-    else if command and (is_valid_ip(command) or is_valid_ip(nslookup(command))) then
+    else if command and (is_valid_ip(command) or is_valid_ip(nslookup(command))) or is_valid_ip(nslookup("www." + command)) then
       runRemote(command)
     else if comm == "sessions" or comm == "sess" then
       lines = ["ID IP OBJECTS"]
@@ -389,7 +389,8 @@ end function
 runRemote = function(target, objs)
   commands = UNIVERSAL_COMMANDS + REMOTE_COMMANDS
   ip = target
-  if not is_valid_ip(ip) then ip = nslookup(ip)
+  if not is_valid_ip(ip) then ip = nslookup(target)
+  if not is_valid_ip(ip) then ip = nslookup("www." + target)
   if not is_valid_ip(ip) then return error("Invalid IP: " + ip)
   if not get_router(ip) then return error("Could not connect to router at " + ip)
   command = "nmap"
