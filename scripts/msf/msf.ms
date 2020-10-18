@@ -122,9 +122,9 @@ printObjects = function(objects, isLocal = false)
 
   i = 1
   for obj in objects
-    lan = "-"
-    if not isLocal then lan = obj.lan
-    objStrs.push("[" + i + "] " + obj.type + " " + obj.mem + " " + obj.val + " " + lan)
+    str = "[" + i + "] " + obj.type + " " + obj.mem + " " + obj.val
+    if not isLocal then str = str + " " + obj.port + " " + obj.lan
+    objStrs.push(str)
     i = i + 1
   end for
 
@@ -132,7 +132,7 @@ printObjects = function(objects, isLocal = false)
   if isLocal then
     heading = heading + "\n"
   else
-    heading = heading + "LAN\n"
+    heading = heading + " PORT LAN\n"
   end if
   
   out = format_columns(heading + objStrs.join("\n"))
@@ -161,7 +161,7 @@ removeDuplicateObjs = function(objects)
   filtered = []
   keys = []
   for vuln in objects
-    key = vuln.type + vuln.mem + vuln.val + vuln.lan
+    key = vuln.type + vuln.mem + vuln.val + vuln.lan + vuln.port
     if keys.indexOf(key) == null then
       keys.push(key)
       filtered.push(vuln)
@@ -330,7 +330,7 @@ runRemote = function(target)
     else if comm == "use" and objects.hasIndex(args.to_int - 1) then
       use(objects[args.to_int - 1])
     else if comm == "bankheist" or comm == "bank" then
-      bankheist(ip)
+      objects = removeDuplicateObjs(objects + bankheist(ip))
     end if
 
     command = user_input(userInputStr("Remote"))
@@ -525,6 +525,8 @@ bankheist = function(ip)
   else
     error("No bank credential files found")
   end if
+
+  return objects
 end function
 
 use = function(vuln)
@@ -1026,7 +1028,7 @@ REMOTE_COMMANDS.push({ "title": "whois", "desc": "Get whois info" })
 REMOTE_COMMANDS.push({ "title": "hack [port]", "desc": "Scan port for vulnerabilities" })
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
-REMOTE_COMMANDS.push({ "title": "bankheist", "desc": "Get bank creds from machines connected to router" })
+REMOTE_COMMANDS.push({ "title": "bankheist", "desc": "Hack bank creds from machines connected to router" })
 
 LOCAL_COMMANDS = []
 LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabilities" })
@@ -1040,7 +1042,7 @@ FILE_COMMANDS.push({ "title": "ls [path]", "desc": "Show files in a directory (r
 FILE_COMMANDS.push({ "title": "delete [file]", "desc": "Delete a file" })
 FILE_COMMANDS.push({ "title": "edit [file]", "desc": "Append or overwrite a file" })
 FILE_COMMANDS.push({ "title": "copy [remote file] [host file]", "desc": "Copy text file contents to local file (append)" })
-FILE_COMMANDS.push({ "title": "dump", "desc": "Copy passwd, Bank, and Mail contents to host" })
+FILE_COMMANDS.push({ "title": "dump", "desc": "Copy credential files to host" })
 
 COMP_COMMANDS = []
 COMP_COMMANDS.push({ "title": "chpass [user] [new pass]", "desc": "Change a password (root only)" })
