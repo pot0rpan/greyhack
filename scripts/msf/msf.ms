@@ -76,10 +76,6 @@ error = function(str, _exit = false)
   if _exit then exit
 end function
 
-info = function(str)
-	if isAParam("-v") then print(_grey("<i>  Info: " + str + "</i>"))
-end function
-
 padSpaces = function(str, len, char=" ")
 	if typeof(str) == "number" then str = str + ""
 	if str.len >= len then return str
