@@ -773,6 +773,8 @@ handleFileCommands = function(file, comm, args = "")
     copyFile(file, args)
   else if comm == "dump" then
     dump(file, true)
+  else if comm == "nuke" then
+    nukeMachine(file)
   else
     handled = false
   end if
@@ -1188,6 +1190,7 @@ FILE_COMMANDS.push({ "title": "delete [file]", "desc": "Delete a file" })
 FILE_COMMANDS.push({ "title": "edit [file]", "desc": "Append or overwrite a file" })
 FILE_COMMANDS.push({ "title": "copy [remote file] [host file]", "desc": "Copy text file contents to local file (append)" })
 FILE_COMMANDS.push({ "title": "dump", "desc": "Copy credential files to host" })
+FILE_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on the machine (root only)" })
 
 COMP_COMMANDS = []
 COMP_COMMANDS.push({ "title": "chpass [user] [new pass]", "desc": "Change a password (root only)" })
