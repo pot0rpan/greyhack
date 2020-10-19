@@ -315,6 +315,7 @@ nmap = function(ip)
   portsStrs = ["0 X X router " + routerLib.version + " " + router.local_ip]
   
   for port in router.used_ports
+    if not port then continue
     num = port.port_number
     status = "X"
     if port.is_closed then status = "-"
@@ -566,6 +567,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     newPass = user_input(_white("Input new password, enter to skip > "))
   end if
   
+  print(_bold(" "))
   mems = meta.scan(metaLib)
 
   for mem in mems
@@ -817,6 +819,8 @@ handleFileCommands = function(file, comm, args = "")
     dump(file, true)
   else if comm == "nuke" then
     nukeMachine(file)
+  else if comm == "chmod" then
+    chmod(file, args)
   else
     handled = false
   end if
@@ -1046,6 +1050,23 @@ dump = function(rootDir, saveToFile = false)
   end if
 end function
 
+chmod = function(rootDir, args)
+  split = args.split(" ")
+  if split.len != 2 then return error("Usage: " + _bold("chmod [perms] [file]"))
+  foundFile = getSpecificFile(rootDir, split[1])
+
+  if foundFile then
+    res = foundFile.chmod(split[0])
+    if res.len then
+      error(res)
+    else
+      print(_white("Permissions modified"))
+    end if
+  else
+    error("File not found")
+  end if
+end function
+
 // Computer commands
 //-----------------------------------------
 changePassword = function(comp, args)
@@ -1235,6 +1256,7 @@ FILE_COMMANDS.push({ "title": "edit [file]", "desc": "Append or overwrite a file
 FILE_COMMANDS.push({ "title": "copy [remote file] [host file]", "desc": "Copy text file contents to local file (append)" })
 FILE_COMMANDS.push({ "title": "dump", "desc": "Copy credential files to host" })
 FILE_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on the machine (root only)" })
+FILE_COMMANDS.push({ "title": "chmod [perms] [file]", "desc": "Delete system files on the machine (root only)" })
 
 COMP_COMMANDS = []
 COMP_COMMANDS.push({ "title": "chpass [user] [new pass]", "desc": "Change a password (root only)" })
