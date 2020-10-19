@@ -156,6 +156,10 @@ hasParam = function(targetParam)
 end function
 
 
+if (hasParam("-h") or hasParam("--help")) then
+  exit("Usage: <b>lockdown [opt: -w, --watch]</b>")
+end if
+
 globals.background = false
 
 if hasParam("-w") or hasParam("--watch") then
