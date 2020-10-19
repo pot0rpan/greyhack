@@ -56,12 +56,12 @@ _bold = function(s)
 end function
 
 printHeader = function()
-  print(_white(_bold("[" + _blue("STORM") + "] by Pot")))
+  print(_white(_bold("[" + _blue(PROGRAM_NAME) + "] by Pot")))
   print(_grey("Using metaxploit v" + getMetaVersion))
 end function
 
 userInputStr = function(text)
-  return _blue("storm " + _white("[" + text.upper + "]") + " > ")
+  return _blue(PROGRAM_NAME + _white(" [" + text.upper + "]") + " > ")
 end function
 
 isAParam = function(paramType)
@@ -658,7 +658,7 @@ loot = function(ip)
 
   if creds.len then
     creds = removeDuplicateStrs(creds)
-    saveDir = "/" + active_user + "/storm/"
+    saveDir = "/" + active_user + "/" + PROGRAM_NAME + "/"
     filename = "banks.txt"
     if active_user != "root" then saveDir = "/home" + saveDir
     savePath = saveDir + filename
@@ -1022,7 +1022,7 @@ dump = function(rootDir, saveToFile = false)
   if not saveToFile then return creds
 
   if creds.len then
-    saveDir = "/" + active_user + "/storm/"
+    saveDir = "/" + active_user + "/" + PROGRAM_NAME + "/"
     filename = "dump.txt"
     if active_user != "root" then saveDir = "/home" + saveDir
     savePath = saveDir + filename
@@ -1191,6 +1191,7 @@ nukeMachine = function(file)
 end function
 
 
+PROGRAM_NAME = "stux"
 HISTORY = []
 SESSIONS = {}
 
