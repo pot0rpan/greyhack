@@ -122,7 +122,9 @@ getFiles = function(dir, keyword)
   
   for file in files
     if keyword == "all" or file.path.indexOf(keyword) then
-      description = file.permissions + " " + file.path + " " + file.owner + " " + file.group + " " + file.size + " " + file.is_binary
+      type = "text"
+      if file.is_binary then type = "binary"
+      description = file.permissions + " " + file.path + " " + file.owner + " " + file.group + " " + file.size + " " + type
       res.push({ "obj": file, "desc": description })
     end if
   end for
@@ -136,7 +138,7 @@ getFolders = function(dir, keyword)
   
   for folder in folders
     if keyword == "all" or folder.path.indexOf(keyword) then
-      description = folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size + " " + folder.is_binary
+      description = folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size + " dir"
       res.push({ "obj": folder, "desc": description }) 
     end if
 
@@ -900,7 +902,7 @@ find = function(rootDir, args = "all")
       strings.push(result.desc)
     end for
 
-    heading = " \nPERMS PATH OWNER GROUP SIZE BINARY\n"
+    heading = " \nPERMS PATH OWNER GROUP SIZE TYPE\n"
     print(_white(format_columns(heading + strings.join("\n"))))
   else
     error("No files found")
@@ -916,7 +918,7 @@ ls = function(rootDir, args)
   end for
 
   if filteredFiles.len then
-    heading = " \nPERMS PATH OWNER GROUP SIZE BINARY\n"
+    heading = " \nPERMS PATH OWNER GROUP SIZE TYPE\n"
     print(_white(format_columns(heading + filteredFiles.join("\n"))))
   else
     error("File not found")
