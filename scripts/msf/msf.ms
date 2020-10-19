@@ -419,6 +419,11 @@ runMain = function()
       else
         error("Invalid session id")
       end if
+    else if comm == "heist" and typeof(args.to_int) == "number" then
+      sessions = bankHeist(args.to_int)
+      for key in sessions.indexes
+        SESSIONS[key] = sessions[key]
+      end for
     end if
 
     command = user_input(userInputStr("Main"))
@@ -612,8 +617,10 @@ end function
 
 loot = function(ip)
   router = get_router(ip)
-  netSession = meta.net_use(ip)
-  if not router or not netSession then return error("Could not connect to router at " + ip)
+  if not router then
+    error("Could not connect to router at " + ip)
+    return []
+  end if
 
   lans = router.devices_lan_ip
   objects = []
@@ -659,7 +666,10 @@ loot = function(ip)
     comp = get_shell.host_computer
     comp.touch(saveDir, filename)
     dumpFile = comp.File(savePath)
-    if not file then return error("Could not load file at " + savePath)
+    if not file then
+      error("Could not load file at " + savePath)
+      return objects
+    end if
 
     res = dumpFile.set_content(dumpFile.content + "\n" + creds.join("\n"))
     clear_screen
@@ -673,6 +683,19 @@ loot = function(ip)
   end if
 
   return objects
+end function
+
+bankHeist = function(num)
+  _sessions = {}
+  i = 0
+  while i < num
+    ip = getRandomIp
+    print(_white("[" + (i + 1) + "/" + num + "] Targeting " + _bold(ip)))
+    objs = loot(ip)
+    if objs.len then _sessions[ip] = objs
+    i = i + 1
+  end while
+  return _sessions
 end function
 
 use = function(vuln)
@@ -1184,6 +1207,7 @@ MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" 
 MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
 MAIN_COMMANDS.push({ "title": "sessions", "desc": "Show background sessions" })
 MAIN_COMMANDS.push({ "title": "resume [sess id]", "desc": "Resume a background session" })
+MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal bank credentials from random IPs" })
 
 REMOTE_COMMANDS = []
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
