@@ -126,7 +126,7 @@ getFiles = function(dir, keyword)
   
   for file in files
     if keyword == "all" or file.path.indexOf(keyword) then
-      description = file.permissions + " " + file.path + " " + file.owner + " " + folder.group + " " + file.size
+      description = file.permissions + " " + file.path + " " + file.owner + " " + file.group + " " + file.size + " " + file.is_binary
       res.push({ "obj": file, "desc": description })
     end if
   end for
@@ -140,7 +140,7 @@ getFolders = function(dir, keyword)
   
   for folder in folders
     if keyword == "all" or folder.path.indexOf(keyword) then
-      description = folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size
+      description = folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size + " " + folder.is_binary
       res.push({ "obj": folder, "desc": description }) 
     end if
 
@@ -180,13 +180,13 @@ printObjects = function(objects, isLocal = false)
 
   i = 1
   for obj in objects
-    str = "[" + i + "] " + obj.type + " " + obj.mem + " " + obj.val
+    str = "[" + i + "] " + obj.type + " " + obj.perms + " " + obj.mem + " " + obj.val
     if not isLocal then str = str + " " + obj.port + " " + obj.lan
     objStrs.push(str)
     i = i + 1
   end for
 
-  heading = "ID TYPE MEMORY VALUE"
+  heading = "ID TYPE PERMS MEMORY VALUE"
   if isLocal then
     heading = heading + "\n"
   else
@@ -247,6 +247,46 @@ end function
 selfDestruct = function()
   get_shell.host_computer.File(program_path).delete
   exit(_red(_bold("SELF DESTRUCT INITIATED")))
+end function
+
+guessPerms = function(res)
+  rootDir = null
+  if typeof(res) == "file" then
+    rootDir = getRootDir(res)
+  else if typeof(res) == "computer" then
+    rootDir = res.File("/")
+  else if typeof(res) == "shell" then
+    rootDir = res.host_computer.File("/")
+  else
+    return "unknown"
+  end if
+
+  allFiles = dirSearch(rootDir)
+  rootFile = null
+  userFile = null
+  guestFile = null
+
+  for _file in allFiles
+    file = _file.obj
+    if not rootFile and file.owner == "root" and file.permissions[-3] != "r" and file.permissions[-6] != "r" then
+      rootFile = file
+    else if not userFile and file.owner != "guest" and file.group != "root" and file.permissions[-3] != "r" then
+      userFile = file
+    else if not guestFile and (file.owner == "guest" or file.permissions[-3] == "r") then
+      guestFile = file
+    end if
+    if rootFile and userFile and guestFile then break
+  end for
+
+  if rootFile and rootFile.has_permission("r") then
+    return "root"
+  else if userFile and userFile.has_permission("r") then
+    return "user"
+  else if guestFile and guestFile.has_permission("r") then
+    return "guest"
+  end if
+  
+  return "unknown"
 end function
 
 // General functions
@@ -536,7 +576,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
         end if
 
         if res then
-          vuln = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "lan": lan }
+          vuln = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "lan": lan, "perms": guessPerms(res) }
 
           if is_lan_ip(lan) then
             // Shell only gets router, not specified lan
@@ -822,7 +862,7 @@ find = function(rootDir, args = "all")
       strings.push(result.desc)
     end for
 
-    heading = " \nPERMS PATH OWNER GROUP SIZE\n"
+    heading = " \nPERMS PATH OWNER GROUP SIZE BINARY\n"
     print(_white(format_columns(heading + strings.join("\n"))))
   else
     error("No files found")
@@ -838,7 +878,7 @@ ls = function(rootDir, args)
   end for
 
   if filteredFiles.len then
-    heading = " \nPERMS PATH OWNER GROUP SIZE\n"
+    heading = " \nPERMS PATH OWNER GROUP SIZE BINARY\n"
     print(_white(format_columns(heading + filteredFiles.join("\n"))))
   else
     error("File not found")
