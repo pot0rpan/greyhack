@@ -471,7 +471,7 @@ runRemote = function(target, objs)
     else if comm == "loot" then
       objects = removeDuplicateObjs(objects + loot(ip))
     else if comm == "background" or comm == "bg" then
-      SESSIONS[ip] = objects
+      SESSIONS[target] = objects
       return
     end if
 
