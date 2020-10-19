@@ -381,7 +381,7 @@ runMain = function()
   commands = UNIVERSAL_COMMANDS + MAIN_COMMANDS
   command = ""
 
-  while not command == "exit"
+  while command != "exit"
     comm = command.split(" ")[0].lower
     args = ""
     if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
@@ -442,7 +442,7 @@ runRemote = function(target, objs)
     objects = objs
   end if
 
-  while not command == "exit"
+  while command != "exit" and command != "back"
     comm = command.split(" ")[0].lower
     args = ""
     if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
@@ -482,7 +482,7 @@ runLocal = function(objs)
     objects = objs
   end if
 
-  while not command == "exit"
+  while command != "exit" and command != "back"
     comm = command.split(" ")[0].lower
     args = ""
     if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
@@ -531,13 +531,14 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     choices = ["init","kernel","net","crypto","meta"]
     index = -1
 
-    choice = user_input("Lib name:")
-    if choice == "exit" then return objects
-    index = choices.indexOf(choice)
+    choice = user_input("Lib name or path:")
+    if choice == "exit" or choice == "back" then return objects
     libName = choice
+    index = choices.indexOf(choice)
     if index >= 0 then libName = libs[index] + ".so"
 
-    libPath = "/lib/" + libName
+    libPath = libName
+    if libPath.indexOf("/") == null then libPath = "/lib/" + libName
     print(_white("Loading " + _bold(libPath)))
     metaLib = meta.load(libPath)
   end if
@@ -688,7 +689,7 @@ useFile = function(file)
   commands = UNIVERSAL_COMMANDS + FILE_COMMANDS
   command = ""
 
-  while not command == "exit"
+  while command != "exit" and command != "back"
     comm = command.split(" ")[0].lower
     args = ""
     if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
@@ -709,7 +710,7 @@ useComputer = function(comp)
   command = ""
   file = comp.File("/")
 
-  while not command == "exit"
+  while command != "exit" and command != "back"
     comm = command.split(" ")[0].lower
     args = ""
     if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
@@ -733,7 +734,7 @@ useShell = function(shell)
   comp = shell.host_computer
   file = comp.File("/")
 
-  while not command == "exit"
+  while command != "exit" and command != "back"
     comm = command.split(" ")[0].lower
     args = ""
     if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
