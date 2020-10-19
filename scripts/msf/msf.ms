@@ -56,7 +56,7 @@ _bold = function(s)
 end function
 
 printHeader = function()
-  print(_white(_bold("[STORM] by Pot")))
+  print(_white(_bold("[" + _blue("STORM") + "] by Pot")))
   print(_grey("Using metaxploit v" + getMetaVersion))
 end function
 
@@ -454,7 +454,7 @@ runRemote = function(target, objs)
       printObjects(objects)
     else if comm == "objects" or comm == "obj" then
       printObjects(objects)
-    else if comm == "use" and objects.hasIndex(args.to_int - 1) then
+    else if comm == "use" and args.len and typeof(args.to_int) == "number" and objects.hasIndex(args.to_int - 1) then
       use(objects[args.to_int - 1])
     else if comm == "loot" then
       objects = removeDuplicateObjs(objects + loot(ip))
