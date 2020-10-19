@@ -396,7 +396,7 @@ runMain = function()
     else if command and (is_valid_ip(command) or is_valid_ip(nslookup(command))) or is_valid_ip(nslookup("www." + command)) then
       runRemote(command)
     else if comm == "sessions" or comm == "sess" then
-      lines = ["ID IP OBJECTS"]
+      lines = ["ID TARGET OBJECTS"]
       i = 0
       for kv in SESSIONS
         i = i + 1
@@ -410,8 +410,12 @@ runMain = function()
       if ips.hasIndex(ix) then
         ip = SESSIONS.indexes[ix]
         objs = SESSIONS[ip]
-        print(_white("Resuming session"))
-        runRemote(ip, objs)
+        print(_white("Resuming session " + _bold(ip)))
+        if ip == "local" then
+          runLocal(objs)
+        else
+          runRemote(ip, objs)
+        end if
       else
         error("Invalid session id")
       end if
@@ -429,9 +433,14 @@ runRemote = function(target, objs)
   if not is_valid_ip(ip) then ip = nslookup("www." + target)
   if not is_valid_ip(ip) then return error("Invalid IP: " + ip)
   if not get_router(ip) then return error("Could not connect to router at " + ip)
-  command = "nmap"
+  command = ""
   objects = []
-  if objs then objects = objs
+
+  nmap(ip)
+  if objs then
+    printObjects(objs)
+    objects = objs
+  end if
 
   while not command == "exit"
     comm = command.split(" ")[0].lower
@@ -464,10 +473,14 @@ runRemote = function(target, objs)
   end while
 end function
 
-runLocal = function()
+runLocal = function(objs)
   commands = UNIVERSAL_COMMANDS + LOCAL_COMMANDS + FILE_COMMANDS + COMP_COMMANDS + SHELL_COMMANDS
   command = ""
   objects = []
+  if objs then
+    printObjects(objs)
+    objects = objs
+  end if
 
   while not command == "exit"
     comm = command.split(" ")[0].lower
@@ -487,6 +500,9 @@ runLocal = function()
       printObjects(objects, true)
     else if comm == "use" and objects.hasIndex(args.to_int - 1) then
       use(objects[args.to_int - 1])
+    else if comm == "background" or comm == "bg" then
+      SESSIONS["local"] = objects
+      return
     end if
 
     command = user_input(userInputStr("Local"))
