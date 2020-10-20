@@ -281,7 +281,7 @@ doActions = function(machines, actions)
 		remote = getShell(machine.ip, machine.user, machine.pass)
 		if not remote then continue
 
-		print("\n" + color.apply(color.INFO, "Connected to " + machine.ip))
+		print("\n" + color.apply(color.INFO, "Connected to " + machine.ip + "\n"))
 		machine.shell = remote
 
 		for action in actions
@@ -395,7 +395,9 @@ runFile = function(machine, _params)
 end function
 
 changePassword = function(machine, _params)
-	if machine.shell.host_computer.change_password(machine.user, _params.pass) then
+	newPass = _params.pass
+	if newPass == "rand" then newPass = generatePassword
+	if machine.shell.host_computer.change_password(machine.user, newPass) then
 		// Update Map.conf
 		user = active_user
 		credsPath = "/" + user + "/Config/Map.conf"
@@ -410,13 +412,22 @@ changePassword = function(machine, _params)
 		passStart = ipStart + ipLen + skipLen
 		passLen = content[passStart:].indexOf("""")
 
-		newContent = content[:passStart] + _params.pass + content[passStart + passLen:]
+		newContent = content[:passStart] + newPass + content[passStart + passLen:]
 		credsFile.set_content(newContent)
 
-		print("Changed password to " + _params.pass)
+		print("Changed password to " + newPass)
 	else
 		color.print(color.ERROR, "Error: Could not change password for <b>" + machine.ip + "</b>")
 	end if
+end function
+
+generatePassword = function(len = 12)
+	chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
+	p = ""
+	for i in range(1, len)
+		p = p + chars[floor(rnd * chars.len)]
+	end for
+	return p
 end function
 
 
@@ -427,7 +438,7 @@ FILE_ACTIONS.push({ "type": "DELETE", "desc": "Delete file", "func": @deleteFile
 
 SYSTEM_ACTIONS = []
 SYSTEM_ACTIONS.push({ "type": "RUN", "desc": "Run binary file", "func": @runFile, "params": { "remotePath": "/bin file name or absolute file path on remote machine", "args": "Run arguments, Enter for none" }})
-SYSTEM_ACTIONS.push({ "type": "PASSWORD", "desc": "Change a password", "func": @changePassword, "params": { "pass": "New password" }})
+SYSTEM_ACTIONS.push({ "type": "PASSWORD", "desc": "Change a password", "func": @changePassword, "params": { "pass": "New password, type <b>rand</b> for random" }})
 
 CATEGORIES = []
 CATEGORIES.push({ "type": "FILE", "desc": "Edit files", "actions": FILE_ACTIONS })
