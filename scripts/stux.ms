@@ -11,7 +11,7 @@ loadLibrary = function(libFileName)
 end function
 
 getMetaVersion = function()
-  if not meta then meta = loadLibrary("metaxploit.so")
+  if not globals.meta then globals.meta = loadLibrary("metaxploit.so")
   if not meta then return null
   paths = [get_shell.host_computer.current_path, "/lib"]
   path = null
