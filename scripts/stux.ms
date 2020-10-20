@@ -6,11 +6,13 @@ loadLibrary = function(libFileName)
 		lib = include_lib(p + "/" + libFileName)
 		if lib then return lib
 	end for
-	error("Could not find requested library: " + libFileName)
+	error("Could not load library: " + _bold(libFileName))
 	return false
 end function
 
 getMetaVersion = function()
+  if not meta then meta = loadLibrary("metaxploit.so")
+  if not meta then return null
   paths = [get_shell.host_computer.current_path, "/lib"]
   path = null
 	for p in paths
@@ -21,7 +23,7 @@ getMetaVersion = function()
       break
     end if
 	end for
-  if not path then return
+  if not path then return null
 	
   metaMetaLib = meta.load(path)
   return metaMetaLib.version
@@ -57,7 +59,12 @@ end function
 
 printHeader = function()
   print(_white(_bold("[" + _blue(PROGRAM_NAME) + "] by Pot")))
-  print(_grey("Using metaxploit v" + getMetaVersion))
+  version = getMetaVersion
+  if version then
+    print(_grey("Using metaxploit v" + getMetaVersion))
+  else
+    error("Metaxploit not found, functionality will be limited")
+  end if
 end function
 
 userInputStr = function(text)
@@ -315,7 +322,8 @@ end function
 
 nmap = function(ip)
   router = get_router(ip)
-  netSession = meta.net_use(ip)
+  netSession = null
+  if meta then netSession = meta.net_use(ip)
   if not router then return error("Could not connect to router at " + ip)
 
   routerLib = { "version": "unknown"}
@@ -431,10 +439,14 @@ runMain = function()
         error("Invalid session id")
       end if
     else if comm == "heist" and typeof(args.to_int) == "number" then
-      sessions = bankHeist(args.to_int)
-      for key in sessions.indexes
-        SESSIONS[key] = sessions[key]
-      end for
+      if meta then
+        sessions = bankHeist(args.to_int)
+        for key in sessions.indexes
+          SESSIONS[key] = sessions[key]
+        end for
+      else
+        error("Metaxploit required")
+      end if
     end if
 
     command = user_input(userInputStr("Main"))
@@ -472,7 +484,7 @@ runRemote = function(target, objs)
       print("\n" + _white(whois(ip)) + "\n")
     else if comm == "hack" and args.len then
       objects = removeDuplicateObjs(objects + hack(ip, args.to_int))
-      printObjects(objects)
+      if meta then printObjects(objects)
     else if comm == "objects" or comm == "obj" then
       printObjects(objects)
     else if comm == "use" and args.len and typeof(args.to_int) == "number" and objects.hasIndex(args.to_int - 1) then
@@ -531,6 +543,10 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   objects = []
   metaLib = null
   router = get_router
+  if not meta then
+    error("Metaxploit required")
+    return []
+  end if
 
   if ip then
     // Remote
@@ -538,7 +554,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     netSession = meta.net_use(ip, port)
     if not netSession then
       error("Metaxploit could not connect to net session")
-      return objects
+      return []
     end if
     metaLib = netSession.dump_lib
   else
@@ -548,7 +564,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     index = -1
 
     choice = user_input("Lib name or path:")
-    if choice == "exit" or choice == "back" then return objects
+    if choice == "exit" or choice == "back" then return []
     libName = choice
     index = choices.indexOf(choice)
     if index >= 0 then libName = libs[index] + ".so"
@@ -561,7 +577,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
 
   if not metaLib then
     error("Lib not found")
-    return objects
+    return []
   end if
 
   // Get options if not already provided
@@ -629,7 +645,10 @@ end function
 
 loot = function(ip)
   router = get_router(ip)
-  if not router then
+  if not meta then
+    error("Metaxploit required")
+    return []
+  else if not router then
     error("Could not connect to router at " + ip)
     return []
   end if
@@ -1284,9 +1303,7 @@ REMOTE_SHELL_COMMANDS.push({ "title": "download [from/path] [to/dir]", "desc": "
 REMOTE_SHELL_COMMANDS.push({ "title": "pivot", "desc": "Upload necessary tools to target" })
 REMOTE_SHELL_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on target (root only)" })
 
+meta = null
 authorize
-meta = loadLibrary("metaxploit.so")
-if not meta then exit
-
 printHeader
 runMain
