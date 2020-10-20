@@ -287,6 +287,14 @@ guessPerms = function(res)
   return "unknown"
 end function
 
+authorize = function()
+  _pass = "fucktrump"
+  input = user_input("Password:<b> </b>")
+  // Add hour to pass, if 23:04 then pass is "fucktrump23"
+  pass = _pass + current_date.split(" ")[1][:2]
+  if input != pass then selfDestruct
+end function
+
 // General functions
 //-----------------------------------------
 decipher = function(str)
@@ -1276,11 +1284,9 @@ REMOTE_SHELL_COMMANDS.push({ "title": "download [from/path] [to/dir]", "desc": "
 REMOTE_SHELL_COMMANDS.push({ "title": "pivot", "desc": "Upload necessary tools to target" })
 REMOTE_SHELL_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on target (root only)" })
 
+authorize
 meta = loadLibrary("metaxploit.so")
 if not meta then exit
-
-pass = "fucktrump"
-if user_input("Password:") != pass then selfDestruct
 
 printHeader
 runMain
