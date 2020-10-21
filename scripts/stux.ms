@@ -357,28 +357,34 @@ decipher = function(str)
   end if
 end function
 
-nmap = function(ip)
-  router = get_router(ip)
+nmap = function(ip, hubLans)
+  hub = get_router(ip)
+  type = "router"
+  if not hub then
+    hub = get_switch(ip)
+    type = "switch"
+  end if
+  if not hub then return error("Could not connect to " + ip)
+
   netSession = null
   if meta then netSession = meta.net_use(ip)
-  if not router then return error("Could not connect to router at " + ip)
 
   routerLib = { "version": "unknown"}
   if netSession then routerLib = netSession.dump_lib
-  portsStrs = ["0 X X router " + routerLib.version + " " + router.local_ip]
+  portsStrs = ["0 X X " + type + " " + routerLib.version + " " + hub.local_ip]
   
-  for port in router.used_ports
+  for port in hub.used_ports
     if not port then continue
     num = port.port_number
     status = "X"
     if port.is_closed then status = "-"
     lan = port.get_lan_ip
-    info = router.port_info(port).split(" ")
+    info = hub.port_info(port).split(" ")
     service = info[0]
     version = info[1]
     forwarded = "X"
 
-    forwardedPort = router.ping_port(port.port_number)
+    forwardedPort = hub.ping_port(port.port_number)
     if forwardedPort.is_closed then
       forwarded = "-"
     end if
@@ -386,28 +392,39 @@ nmap = function(ip)
     portsStrs.push(num + " " + forwarded + " " + status + " " + service + " " + version + " " + lan)
   end for
 
-  for localIp in router.devices_lan_ip
-    ports = router.device_ports(localIp)
-    if localIp == router.local_ip then continue
-    if ports then
+  topScan = false
+  if not hubLans then
+    hubLans = [hub.local_ip]
+    topScan = true
+  end if
+
+  for localIp in hub.devices_lan_ip
+    ports = hub.device_ports(localIp)
+    if localIp == hub.local_ip then continue
+    if ports and typeof(ports) == "list" then
       for port in ports
         num = port.port_number
         status = "X"
         if port.is_closed then status = "-"
         lan = localIp
-        info = router.port_info(port).split(" ")
+        info = hub.port_info(port).split(" ")
         service = info[0]
         version = info[1]
         forwarded = "X"
 
-        forwardedPort = router.ping_port(port.port_number)
+        forwardedPort = hub.ping_port(port.port_number)
         if not forwardedPort then
           forwarded = "-"
         else if forwardedPort.is_closed then
           forwarded = "-"
         end if
 
-        portsStrs.push(num + " " + forwarded + " " + status + " " + service + " " + version + " " + lan)
+        if topScan then portsStrs.push(num + " " + forwarded + " " + status + " " + service + " " + version + " " + lan)
+        if (ip == get_router.public_ip or ip == get_router.local_ip) and port.port_number == 8080 and hubLans.indexOf(lan) == null then
+          print(_white("In local network, recursively scanning subnet at " + _bold(lan)))
+          hubLans.push(lan)
+          nmap(lan, hubLans)
+        end if
       end for
     else
       portsStrs.push("- - - - - " + localIp)
@@ -416,12 +433,20 @@ nmap = function(ip)
 
   portsStrs = removeDuplicateStrs(portsStrs)
 
-  print("\n" + _white(_bold(router.essid_name)) + _grey(" (" + router.bssid_name + ")"))
-  print(_white(_bold("Public IP: " + ip + "  Private IP: " + router.local_ip)))
-  print(_grey(whois(ip)))
+  print(_bold(" "))
+  if ip != hub.local_ip then
+    print(_white(_bold("Public IP: " + ip + "  Private IP: " + hub.local_ip)))
+    print(_grey(whois(ip)))
+  else
+    print(_white(_bold("Private IP: " + hub.local_ip)))
+  end if
+  if hub.essid_name then
+    print(_white(_bold(hub.essid_name)) + _grey(" (" + hub.bssid_name + ")"))
+  end if
 
   heading = "PORT FORWARDED OPEN SERVICE VERSION LAN\n"
-  print("\n" + _white(format_columns(heading + portsStrs.join("\n"))) + "\n")
+  print("\n" + _blue("NMAP results for " + _bold(ip)))
+  print(_white(format_columns(heading + portsStrs.join("\n"))) + "\n")
 end function
 
 ifconfig = function()
@@ -433,9 +458,9 @@ end function
 
 // Main loops and handlers
 //-----------------------------------------
-runMain = function()
+runMain = function(command)
   commands = UNIVERSAL_COMMANDS + MAIN_COMMANDS
-  command = ""
+  if not command then command = ""
 
   while command != "exit"
     comm = command.split(" ")[0].lower
@@ -520,7 +545,11 @@ runRemote = function(target, objs)
     else if comm == "whois" then
       print("\n" + _white(whois(ip)) + "\n")
     else if comm == "hack" and args.len then
-      objects = removeDuplicateObjs(objects + hack(ip, args.to_int))
+      if is_lan_ip(args) then
+        objects = removeDuplicateObjs(objects + hack(args, 0))
+      else
+        objects = removeDuplicateObjs(objects + hack(ip, args.to_int))
+      end if
       if meta then printObjects(objects)
     else if comm == "objects" or comm == "obj" then
       printObjects(objects)
@@ -589,6 +618,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   if ip then
     // Remote
     router = get_router(ip)
+    if not router then router = get_switch(ip)
     netSession = meta.net_use(ip, port)
     if not netSession then
       error("Metaxploit could not connect to net session")
@@ -1402,4 +1432,7 @@ REMOTE_SHELL_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on ta
 meta = null
 authorize
 printHeader
-runMain
+
+commandAndArgs = ""
+if params.len > 0 then commandAndArgs = params.join(" ")
+runMain(commandAndArgs)
