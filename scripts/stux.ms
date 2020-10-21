@@ -713,7 +713,6 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
           end if
 
           objects.push(vuln)
-          break // Stop duplicate objects
         end if
       end while
     end for
@@ -1389,7 +1388,7 @@ MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal bank credentials
 REMOTE_COMMANDS = []
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
 REMOTE_COMMANDS.push({ "title": "whois", "desc": "Get whois info" })
-REMOTE_COMMANDS.push({ "title": "hack [port]", "desc": "Scan port for vulnerabilities" })
+REMOTE_COMMANDS.push({ "title": "hack [sub-router lan or port]", "desc": "Scan port for vulnerabilities" })
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack bank creds from machines connected to router" })
