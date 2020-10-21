@@ -302,42 +302,42 @@ authorize = function()
   if input != pass then selfDestruct
 end function
 
-overflow = function(ip, port, mem, val, arg = null)
-  netSession = meta.net_use(ip, port)
-  if not netSession then return null
-  metaLib = netSession.dump_lib
-  if not metaLib then return null
-  res = null
-  if arg then
-    res = metaLib.overflow(mem, val, arg)
-  else
-    res = metaLib.overflow(mem, val)
-  end if
-  if not res then return null
-  vuln = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "lan": lan, "perms": guessPerms(res) }
+// overflow = function(ip, port, mem, val, arg = null)
+//   netSession = meta.net_use(ip, port)
+//   if not netSession then return null
+//   metaLib = netSession.dump_lib
+//   if not metaLib then return null
+//   res = null
+//   if arg then
+//     res = metaLib.overflow(mem, val, arg)
+//   else
+//     res = metaLib.overflow(mem, val)
+//   end if
+//   if not res then return null
+//   obj = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "lan": lan, "perms": guessPerms(res) }
 
-  if is_lan_ip(lan) then
-    // Shell will always be the router, not the lan
-    // Router should also have /lib/kernel_router.so
-    rootDir = vuln.res
-    if typeof(rootDir) == "computer" then
-      rootDir = rootDir.File("/")
-    else if typeof(rootDir) == "shell" then
-      rootDir = rootDir.host_computer.File("/")
-    end if
+//   if is_lan_ip(lan) then
+//     // Shell will always be the router, not the lan
+//     // Router should also have /lib/kernel_router.so
+//     rootDir = obj.res
+//     if typeof(rootDir) == "computer" then
+//       rootDir = rootDir.File("/")
+//     else if typeof(rootDir) == "shell" then
+//       rootDir = rootDir.host_computer.File("/")
+//     end if
 
-    isRouter = getSpecificFile(rootDir, "/lib/kernel_router.so")
-    if isRouter or vuln.type == "shell" then
-      vuln.lan = router.local_ip
-    end if
-  else
-    for portObj in router.used_ports
-      if port == portObj.port_number then vuln.lan = portObj.get_lan_ip
-    end for
-  end if
+//     isRouter = getSpecificFile(rootDir, "/lib/kernel_router.so")
+//     if isRouter or obj.type == "shell" then
+//       obj.lan = router.local_ip
+//     end if
+//   else
+//     for portObj in router.used_ports
+//       if port == portObj.port_number then obj.lan = portObj.get_lan_ip
+//     end for
+//   end if
 
-  return vuln
-end function
+//   return obj
+// end function
 
 // General functions
 //-----------------------------------------
@@ -616,6 +616,29 @@ runLocal = function(objs)
   globals.LAST_SESSION = "local"
 end function
 
+scanLib = function(metaLib)
+  mems = meta.scan(metaLib)
+  results = []
+
+  for mem in mems
+    scanRes = meta.scan_address(metaLib, mem)
+    _vals = scanRes.split("Unsafe check: ")[1:]
+    for _val in _vals
+      val = _val.split("<b>")[1].split("</b>")[0]
+      results.push({ "mem": mem, "val": val })
+    end for
+  end for
+
+  VULNS[metaLib.lib_name + metaLib.version] = results
+  return results
+end function
+
+loadVulns = function(metaLib)
+  key = metaLib.lib_name + metaLib.version
+  if VULNS.hasIndex(key) then return VULNS[key]
+  return null
+end function
+
 // All args are optional
 hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   objects = []
@@ -671,62 +694,61 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   end if
   
   print(_bold(" "))
-  mems = meta.scan(metaLib)
+  vulns = loadVulns(metaLib)
+  if vulns then
+    print(_white("Using vulns stored in memory"))
+  else
+    vulns = scanLib(metaLib)
+  end if
 
-  for mem in mems
-    scanRes = meta.scan_address(metaLib, mem)
-    _vals = scanRes.split("Unsafe check: ")[1:]
-    for _val in _vals
-      val = _val.split("<b>")[1].split("</b>")[0]
+  for vuln in vulns
+    // Try all options until one works
+    numLoops = 1 // 1-2
+    if lan and is_lan_ip(lan) then numLoops = numLoops + 1
+    if typeof(newPass) == "string" and newPass.len then numLoops = numLoops + 1
+    i = -1
+    while i < numLoops - 1
+      i = i + 1
+      res = null
 
-      // Try all options until one works
-      numLoops = 1 // 1-2
-      if lan and is_lan_ip(lan) then numLoops = numLoops + 1
-      if typeof(newPass) == "string" and newPass.len then numLoops = numLoops + 1
-      i = -1
-      while i < numLoops - 1
-        i = i + 1
-        res = null
-
-        if i == 0 then
-          res = metaLib.overflow(mem, val)
-        else if is_lan_ip(lan) then
-          res = metaLib.overflow(mem, val, lan)
-        else if newPass.len then
-          res = metaLib.overflow(mem, val, newPass)
-          if res == 1 then
-            print("\n" + _blue(_bold("CHANGED PASSWORD TO <i>" + newPass + "</i>, SEE ABOVE ^^^")) + "\n")
-            continue
-          end if
+      if i == 0 then
+        res = metaLib.overflow(vuln.mem, vuln.val)
+      else if is_lan_ip(lan) then
+        res = metaLib.overflow(vuln.mem, vuln.val, lan)
+      else if newPass.len then
+        res = metaLib.overflow(vuln.mem, vuln.val, newPass)
+        if res == 1 then
+          print("\n" + _blue(_bold("CHANGED PASSWORD TO <i>" + newPass + "</i>, SEE ABOVE ^^^")) + "\n")
+          continue
         end if
+      end if
 
-        if res then
-          vuln = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "lan": lan, "perms": guessPerms(res) }
+      if res then
+        obj = { "res": res, "type": typeof(res), "mem": vuln.mem, "val": vuln.val, "metaLib": metaLib, "port": port, "lan": lan, "perms": guessPerms(res) }
 
-          if is_lan_ip(lan) then
-            // Shell will always be the router, not the lan
-            // Router should also have /lib/kernel_router.so
-            rootDir = vuln.res
-            if typeof(rootDir) == "computer" then
-              rootDir = rootDir.File("/")
-            else if typeof(rootDir) == "shell" then
-              rootDir = rootDir.host_computer.File("/")
-            end if
-
-            isRouter = getSpecificFile(rootDir, "/lib/kernel_router.so")
-            if isRouter or vuln.type == "shell" then
-              vuln.lan = router.local_ip
-            end if
-          else
-            for portObj in router.used_ports
-              if port == portObj.port_number then vuln.lan = portObj.get_lan_ip
-            end for
+        if is_lan_ip(lan) then
+          // Shell will always be the router, not the lan
+          // Router should also have /lib/kernel_router.so
+          rootDir = obj.res
+          if typeof(rootDir) == "computer" then
+            rootDir = rootDir.File("/")
+          else if typeof(rootDir) == "shell" then
+            rootDir = rootDir.host_computer.File("/")
           end if
 
-          objects.push(vuln)
+          isRouter = getSpecificFile(rootDir, "/lib/kernel_router.so")
+          if isRouter or obj.type == "shell" then
+            obj.lan = router.local_ip
+          end if
+        else
+          for portObj in router.used_ports
+            if port == portObj.port_number then obj.lan = portObj.get_lan_ip
+          end for
         end if
-      end while
-    end for
+
+        objects.push(obj)
+      end if
+    end while
   end for
 
   return objects
@@ -745,37 +767,12 @@ loot = function(ip, routerOnly = true)
   lans = router.devices_lan_ip
   objects = []
   creds = []
-  knownVulns = []
 
   // Router -> LAN
   for lan in lans
     if lan == router.local_ip then continue
     print(_white("Scanning " + _bold(lan) + "\n"))
-
-    // Try known vulns first
-    successes = []
-    if knownVulns.len then
-      for vuln in knownVulns
-        obj = overflow(ip, 0, vuln.mem, vuln.val, lan)
-        if obj then
-          successes.push(obj)
-          break
-        end if
-      end for
-    end if
-
-    if successes.len then
-      objects = objects + successes
-    else
-      objects = objects + hack(ip, 0, lan, null)
-      for obj in objects
-        if obj.lan == lan then
-          print(_white("Router vuln found, using it for further router hacks: " + obj.mem + " " + obj.val))
-          knownVulns.push({ "mem": obj.mem, "val": obj.val })
-          break
-        end if
-      end for
-    end if
+    objects = removeDuplicateObjs(objects + hack(ip, 0, lan, null))
   end for
 
   // Open ports
@@ -1380,6 +1377,7 @@ end function
 PROGRAM_NAME = "stux"
 HISTORY = []
 SESSIONS = {}
+VULNS = {}
 LAST_SESSION = null
 
 UNIVERSAL_COMMANDS = []
