@@ -1322,7 +1322,7 @@ end function
 // Malicious commands
 //-----------------------------------------
 nukeMachine = function(file)
-  paths = ["/boot","/bin/sudo","/bin/cd","/bin/ls","/bin/pwd","/server","/Public","/var","/lib","/etc/passwd"]
+  paths = ["/boot","/usr/bin","/bin/sudo","/bin/cd","/bin/ls","/bin/pwd","/server","/Public","/var","/lib","/etc/passwd"]
   count = 0
   if user_input(_red(_bold("Hit enter to confirm"))).len != 0 then return
   for p in paths
