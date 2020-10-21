@@ -485,11 +485,23 @@ runMain = function(command)
       end for
       hr = createHr(getLongestStr(lines).len)
       print(hr + _white(format_columns(lines.join("\n"))) + hr)
-    else if comm == "resume" and args.len then
-      ix = args.to_int - 1
-      ips = SESSIONS.indexes
-      if ips.hasIndex(ix) then
-        ip = SESSIONS.indexes[ix]
+    else if comm == "resume" then
+      ip = null
+      if args.len then
+        ix = SESSIONS.len - 1
+        if args.len then ix = args.to_int - 1
+        if SESSIONS.indexes.hasIndex(ix) then
+          ip = SESSIONS.indexes[ix]
+        else
+          error("Invalid session ID")
+        end if
+      else if LAST_SESSION then
+        ip = LAST_SESSION
+      else
+        error("No sessions available")
+      end if
+
+      if ip then
         objs = SESSIONS[ip]
         print(_white("Resuming session " + _bold(ip)))
         if ip == "local" then
@@ -497,9 +509,8 @@ runMain = function(command)
         else
           runRemote(ip, objs)
         end if
-      else
-        error("Invalid session id")
       end if
+
     else if comm == "heist" and typeof(args.to_int) == "number" then
       if meta then
         sessions = bankHeist(args.to_int)
@@ -558,14 +569,14 @@ runRemote = function(target, objs)
     else if comm == "loot" then
       routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
       objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
-    else if comm == "background" or comm == "bg" then
-      SESSIONS[target] = objects
-      return
     end if
 
     command = user_input(userInputStr("Remote"))
     HISTORY.push(current_date + " :: " + command)
   end while
+
+  SESSIONS[target] = objects
+  globals.LAST_SESSION = target
 end function
 
 runLocal = function(objs)
@@ -573,7 +584,7 @@ runLocal = function(objs)
   command = ""
   objects = []
   if objs then
-    printObjects(objs)
+    printObjects(objs, true)
     objects = objs
   end if
 
@@ -595,14 +606,14 @@ runLocal = function(objs)
       printObjects(objects, true)
     else if comm == "use" and objects.hasIndex(args.to_int - 1) then
       use(objects[args.to_int - 1])
-    else if comm == "background" or comm == "bg" then
-      SESSIONS["local"] = objects
-      return
     end if
 
     command = user_input(userInputStr("Local"))
     HISTORY.push(current_date + " :: " + command)
   end while
+
+  SESSIONS["local"] = objects
+  globals.LAST_SESSION = "local"
 end function
 
 // All args are optional
@@ -631,8 +642,8 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     choices = ["init","kernel","net","crypto","meta"]
     index = -1
 
-    choice = user_input("Lib name or path:")
-    if choice == "exit" or choice == "back" then return []
+    choice = user_input(_white("Lib name or path > "))
+    if choice == "" or choice == "exit" or choice == "back" then return []
     libName = choice
     index = choices.indexOf(choice)
     if index >= 0 then libName = libs[index] + ".so"
@@ -1369,6 +1380,7 @@ end function
 PROGRAM_NAME = "stux"
 HISTORY = []
 SESSIONS = {}
+LAST_SESSION = null
 
 UNIVERSAL_COMMANDS = []
 UNIVERSAL_COMMANDS.push({ "title": "clear", "desc": "Clear the terminal" })
@@ -1382,7 +1394,7 @@ MAIN_COMMANDS.push({ "title": "[target ip or url]", "desc": "Start hacking the s
 MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" })
 MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
 MAIN_COMMANDS.push({ "title": "sessions", "desc": "Show background sessions" })
-MAIN_COMMANDS.push({ "title": "resume [sess id]", "desc": "Resume a background session" })
+MAIN_COMMANDS.push({ "title": "resume [sess id?]", "desc": "Resume specific or most recent background session" })
 MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal bank credentials from random IPs" })
 
 REMOTE_COMMANDS = []
@@ -1392,7 +1404,6 @@ REMOTE_COMMANDS.push({ "title": "hack [sub-router lan or port]", "desc": "Scan p
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack bank creds from machines connected to router" })
-REMOTE_COMMANDS.push({ "title": "background", "desc": "Background the current session" })
 
 LOCAL_COMMANDS = []
 LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabilities" })
