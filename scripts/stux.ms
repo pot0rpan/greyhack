@@ -302,6 +302,43 @@ authorize = function()
   if input != pass then selfDestruct
 end function
 
+overflow = function(ip, port, mem, val, arg = null)
+  netSession = meta.net_use(ip, port)
+  if not netSession then return null
+  metaLib = netSession.dump_lib
+  if not metaLib then return null
+  res = null
+  if arg then
+    res = metaLib.overflow(mem, val, arg)
+  else
+    res = metaLib.overflow(mem, val)
+  end if
+  if not res then return null
+  vuln = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "lan": lan, "perms": guessPerms(res) }
+
+  if is_lan_ip(lan) then
+    // Shell will always be the router, not the lan
+    // Router should also have /lib/kernel_router.so
+    rootDir = vuln.res
+    if typeof(rootDir) == "computer" then
+      rootDir = rootDir.File("/")
+    else if typeof(rootDir) == "shell" then
+      rootDir = rootDir.host_computer.File("/")
+    end if
+
+    isRouter = getSpecificFile(rootDir, "/lib/kernel_router.so")
+    if isRouter or vuln.type == "shell" then
+      vuln.lan = router.local_ip
+    end if
+  else
+    for portObj in router.used_ports
+      if port == portObj.port_number then vuln.lan = portObj.get_lan_ip
+    end for
+  end if
+
+  return vuln
+end function
+
 // General functions
 //-----------------------------------------
 decipher = function(str)
@@ -490,7 +527,8 @@ runRemote = function(target, objs)
     else if comm == "use" and args.len and typeof(args.to_int) == "number" and objects.hasIndex(args.to_int - 1) then
       use(objects[args.to_int - 1])
     else if comm == "loot" then
-      objects = removeDuplicateObjs(objects + loot(ip))
+      routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
+      objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
     else if comm == "background" or comm == "bg" then
       SESSIONS[target] = objects
       return
@@ -625,8 +663,19 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
           vuln = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "lan": lan, "perms": guessPerms(res) }
 
           if is_lan_ip(lan) then
-            // Shell only gets router, not specified lan
-            if vuln.type == "shell" then vuln.lan = router.local_ip
+            // Shell will always be the router, not the lan
+            // Router should also have /lib/kernel_router.so
+            rootDir = vuln.res
+            if typeof(rootDir) == "computer" then
+              rootDir = rootDir.File("/")
+            else if typeof(rootDir) == "shell" then
+              rootDir = rootDir.host_computer.File("/")
+            end if
+
+            isRouter = getSpecificFile(rootDir, "/lib/kernel_router.so")
+            if isRouter or vuln.type == "shell" then
+              vuln.lan = router.local_ip
+            end if
           else
             for portObj in router.used_ports
               if port == portObj.port_number then vuln.lan = portObj.get_lan_ip
@@ -643,7 +692,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   return objects
 end function
 
-loot = function(ip)
+loot = function(ip, routerOnly = true)
   router = get_router(ip)
   if not meta then
     error("Metaxploit required")
@@ -656,12 +705,59 @@ loot = function(ip)
   lans = router.devices_lan_ip
   objects = []
   creds = []
+  knownVulns = []
 
+  // Router -> LAN
   for lan in lans
     if lan == router.local_ip then continue
     print(_white("Scanning " + _bold(lan) + "\n"))
-    objects = objects + hack(ip, 0, lan, null)
+
+    // Try known vulns first
+    successes = []
+    if knownVulns.len then
+      for vuln in knownVulns
+        obj = overflow(ip, 0, vuln.mem, vuln.val, lan)
+        if obj then
+          successes.push(obj)
+          break
+        end if
+      end for
+    end if
+
+    if successes.len then
+      objects = objects + successes
+    else
+      objects = objects + hack(ip, 0, lan, null)
+      for obj in objects
+        if obj.lan == lan then
+          print(_white("Router vuln found, using it for further router hacks: " + obj.mem + " " + obj.val))
+          knownVulns.push({ "mem": obj.mem, "val": obj.val })
+          break
+        end if
+      end for
+    end if
   end for
+
+  // Open ports
+  if not routerOnly then
+    for port in router.used_ports
+      // Only scan if did not access machine through router
+      skip = false
+      for obj in objects
+        if obj.lan == port.get_lan_ip then
+          skip = true
+          break
+        end if
+      end for
+      if skip then
+        print(_white("Skipping scan for port " + port.port_number + ", already accessed lan through router"))
+        continue
+      end if
+
+      print(_white("Scanning port " + _bold(port.port_number)))
+      objects = removeDuplicateObjs(objects + hack(ip, port.port_number, null, null))
+    end for
+  end if
 
   for obj in objects
     rootDir = null
@@ -703,7 +799,6 @@ loot = function(ip)
     end if
 
     res = dumpFile.set_content(dumpFile.content + "\n" + creds.join("\n"))
-    clear_screen
     if res == 1 then
       print("\n" + _white("Appended " + creds.len +" new accounts to file at " + savePath))
     else
@@ -717,12 +812,13 @@ loot = function(ip)
 end function
 
 bankHeist = function(num)
+  routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
   _sessions = {}
   i = 0
   while i < num
     ip = getRandomIp
     print(_white("[" + (i + 1) + "/" + num + "] Targeting " + _bold(ip)))
-    objs = loot(ip)
+    objs = loot(ip, routerOnly)
     if objs.len then _sessions[ip] = objs
     i = i + 1
   end while
