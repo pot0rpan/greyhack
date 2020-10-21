@@ -477,14 +477,19 @@ runMain = function(command)
     else if command and (is_valid_ip(command) or is_valid_ip(nslookup(command))) or is_valid_ip(nslookup("www." + command)) then
       runRemote(command)
     else if comm == "sessions" or comm == "sess" then
-      lines = ["ID TARGET OBJECTS"]
-      i = 0
-      for kv in SESSIONS
-        i = i + 1
-        lines.push("[" + i + "] " + kv.key + " " + kv.value.len)
-      end for
-      hr = createHr(getLongestStr(lines).len)
-      print(hr + _white(format_columns(lines.join("\n"))) + hr)
+      if args == "clear" then
+        SESSIONS = {}
+        LAST_SESSION = null
+      else
+        lines = ["ID TARGET OBJECTS"]
+        i = 0
+        for kv in SESSIONS
+          i = i + 1
+          lines.push("[" + i + "] " + kv.key + " " + kv.value.len)
+        end for
+        hr = createHr(getLongestStr(lines).len)
+        print(hr + _white(format_columns(lines.join("\n"))) + hr)
+      end if
     else if comm == "resume" then
       ip = null
       if args.len then
@@ -497,6 +502,8 @@ runMain = function(command)
         end if
       else if LAST_SESSION then
         ip = LAST_SESSION
+      else if SESSIONS.len then
+        ip = SESSIONS.indexes[SESSIONS.len - 1]
       else
         error("No sessions available")
       end if
@@ -1391,7 +1398,7 @@ MAIN_COMMANDS = []
 MAIN_COMMANDS.push({ "title": "[target ip or url]", "desc": "Start hacking the specified target" })
 MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" })
 MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
-MAIN_COMMANDS.push({ "title": "sessions", "desc": "Show background sessions" })
+MAIN_COMMANDS.push({ "title": "sessions [clear?]", "desc": "Show background sessions" })
 MAIN_COMMANDS.push({ "title": "resume [sess id?]", "desc": "Resume specific or most recent background session" })
 MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal bank credentials from random IPs" })
 
