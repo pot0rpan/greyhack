@@ -302,42 +302,28 @@ authorize = function()
   if input != pass then selfDestruct
 end function
 
-// overflow = function(ip, port, mem, val, arg = null)
-//   netSession = meta.net_use(ip, port)
-//   if not netSession then return null
-//   metaLib = netSession.dump_lib
-//   if not metaLib then return null
-//   res = null
-//   if arg then
-//     res = metaLib.overflow(mem, val, arg)
-//   else
-//     res = metaLib.overflow(mem, val)
-//   end if
-//   if not res then return null
-//   obj = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "lan": lan, "perms": guessPerms(res) }
+scanLib = function(metaLib)
+  mems = meta.scan(metaLib)
+  results = []
 
-//   if is_lan_ip(lan) then
-//     // Shell will always be the router, not the lan
-//     // Router should also have /lib/kernel_router.so
-//     rootDir = obj.res
-//     if typeof(rootDir) == "computer" then
-//       rootDir = rootDir.File("/")
-//     else if typeof(rootDir) == "shell" then
-//       rootDir = rootDir.host_computer.File("/")
-//     end if
+  for mem in mems
+    scanRes = meta.scan_address(metaLib, mem)
+    _vals = scanRes.split("Unsafe check: ")[1:]
+    for _val in _vals
+      val = _val.split("<b>")[1].split("</b>")[0]
+      results.push({ "mem": mem, "val": val })
+    end for
+  end for
 
-//     isRouter = getSpecificFile(rootDir, "/lib/kernel_router.so")
-//     if isRouter or obj.type == "shell" then
-//       obj.lan = router.local_ip
-//     end if
-//   else
-//     for portObj in router.used_ports
-//       if port == portObj.port_number then obj.lan = portObj.get_lan_ip
-//     end for
-//   end if
+  VULNS[metaLib.lib_name + metaLib.version] = results
+  return results
+end function
 
-//   return obj
-// end function
+loadVulns = function(metaLib)
+  key = metaLib.lib_name + metaLib.version
+  if VULNS.hasIndex(key) then return VULNS[key]
+  return null
+end function
 
 // General functions
 //-----------------------------------------
@@ -454,196 +440,6 @@ ifconfig = function()
   print("\n" + _white(_bold(router.essid_name)) + _grey(" (" + router.bssid_name + ")"))
   print(_white("Public IP: " + _bold(router.public_ip)))
   print(_white("Private IP: " + _bold(router.local_ip) + "\n "))
-end function
-
-// Main loops and handlers
-//-----------------------------------------
-runMain = function(command)
-  commands = UNIVERSAL_COMMANDS + MAIN_COMMANDS
-  if not command then command = ""
-
-  while command != "exit"
-    comm = command.split(" ")[0].lower
-    args = ""
-    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
-
-    if comm == "help" then
-      printHelpCommands(commands)
-    else if handleUniversalCommands(comm, args) then
-    else if comm == "local" then
-      runLocal
-    else if comm == "random" or comm == "rand" then
-      runRemote(getRandomIp)
-    else if command and (is_valid_ip(command) or is_valid_ip(nslookup(command))) or is_valid_ip(nslookup("www." + command)) then
-      runRemote(command)
-    else if comm == "sessions" or comm == "sess" then
-      if args == "clear" then
-        SESSIONS = {}
-        LAST_SESSION = null
-      else
-        lines = ["ID TARGET OBJECTS"]
-        i = 0
-        for kv in SESSIONS
-          i = i + 1
-          lines.push("[" + i + "] " + kv.key + " " + kv.value.len)
-        end for
-        hr = createHr(getLongestStr(lines).len)
-        print(hr + _white(format_columns(lines.join("\n"))) + hr)
-      end if
-    else if comm == "resume" then
-      ip = null
-      if args.len then
-        ix = SESSIONS.len - 1
-        if args.len then ix = args.to_int - 1
-        if SESSIONS.indexes.hasIndex(ix) then
-          ip = SESSIONS.indexes[ix]
-        else
-          error("Invalid session ID")
-        end if
-      else if LAST_SESSION then
-        ip = LAST_SESSION
-      else if SESSIONS.len then
-        ip = SESSIONS.indexes[SESSIONS.len - 1]
-      else
-        error("No sessions available")
-      end if
-
-      if ip then
-        objs = SESSIONS[ip]
-        print(_white("Resuming session " + _bold(ip)))
-        if ip == "local" then
-          runLocal(objs)
-        else
-          runRemote(ip, objs)
-        end if
-      end if
-
-    else if comm == "heist" and typeof(args.to_int) == "number" then
-      if meta then
-        sessions = bankHeist(args.to_int)
-        for key in sessions.indexes
-          SESSIONS[key] = sessions[key]
-        end for
-      else
-        error("Metaxploit required")
-      end if
-    end if
-
-    command = user_input(userInputStr("Main"))
-    HISTORY.push(current_date + " :: " + command)
-  end while
-end function
-
-runRemote = function(target, objs)
-  commands = UNIVERSAL_COMMANDS + REMOTE_COMMANDS
-  ip = target
-  if not is_valid_ip(ip) then ip = nslookup(target)
-  if not is_valid_ip(ip) then ip = nslookup("www." + target)
-  if not is_valid_ip(ip) then return error("Invalid IP: " + ip)
-  if not get_router(ip) then return error("Could not connect to router at " + ip)
-  command = ""
-  objects = []
-
-  nmap(ip)
-  if objs then
-    printObjects(objs)
-    objects = objs
-  end if
-
-  while command != "exit" and command != "back"
-    comm = command.split(" ")[0].lower
-    args = ""
-    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
-
-    if comm == "help" then
-      printHelpCommands(commands)
-    else if handleUniversalCommands(comm, args) then
-    else if comm == "nmap" then
-      nmap(ip)
-    else if comm == "whois" then
-      print("\n" + _white(whois(ip)) + "\n")
-    else if comm == "hack" and args.len then
-      if is_lan_ip(args) then
-        objects = removeDuplicateObjs(objects + hack(args, 0))
-      else
-        objects = removeDuplicateObjs(objects + hack(ip, args.to_int))
-      end if
-      if meta then printObjects(objects)
-    else if comm == "objects" or comm == "obj" then
-      printObjects(objects)
-    else if comm == "use" and args.len and typeof(args.to_int) == "number" and objects.hasIndex(args.to_int - 1) then
-      use(objects[args.to_int - 1])
-    else if comm == "loot" then
-      routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
-      objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
-    end if
-
-    command = user_input(userInputStr("Remote"))
-    HISTORY.push(current_date + " :: " + command)
-  end while
-
-  SESSIONS[target] = objects
-  globals.LAST_SESSION = target
-end function
-
-runLocal = function(objs)
-  commands = UNIVERSAL_COMMANDS + LOCAL_COMMANDS + FILE_COMMANDS + COMP_COMMANDS + SHELL_COMMANDS
-  command = ""
-  objects = []
-  if objs then
-    printObjects(objs, true)
-    objects = objs
-  end if
-
-  while command != "exit" and command != "back"
-    comm = command.split(" ")[0].lower
-    args = ""
-    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
-
-    if comm == "help" then
-      printHelpCommands(commands)
-    else if handleUniversalCommands(comm, args) then
-    else if handleFileCommands(get_shell.host_computer.File("/"), comm, args) then
-    else if handleComputerCommands(get_shell.host_computer, comm, args) then
-    else if handleShellCommands(get_shell, comm, args) then
-    else if comm == "hack" then
-      objects = removeDuplicateObjs(objects + hack())
-      printObjects(objects, true)
-    else if comm == "objects" or comm == "obj" then
-      printObjects(objects, true)
-    else if comm == "use" and objects.hasIndex(args.to_int - 1) then
-      use(objects[args.to_int - 1])
-    end if
-
-    command = user_input(userInputStr("Local"))
-    HISTORY.push(current_date + " :: " + command)
-  end while
-
-  SESSIONS["local"] = objects
-  globals.LAST_SESSION = "local"
-end function
-
-scanLib = function(metaLib)
-  mems = meta.scan(metaLib)
-  results = []
-
-  for mem in mems
-    scanRes = meta.scan_address(metaLib, mem)
-    _vals = scanRes.split("Unsafe check: ")[1:]
-    for _val in _vals
-      val = _val.split("<b>")[1].split("</b>")[0]
-      results.push({ "mem": mem, "val": val })
-    end for
-  end for
-
-  VULNS[metaLib.lib_name + metaLib.version] = results
-  return results
-end function
-
-loadVulns = function(metaLib)
-  key = metaLib.lib_name + metaLib.version
-  if VULNS.hasIndex(key) then return VULNS[key]
-  return null
 end function
 
 // All args are optional
@@ -867,6 +663,173 @@ bankHeist = function(num)
     i = i + 1
   end while
   return _sessions
+end function
+
+// Loops and handlers
+//-----------------------------------------
+runMain = function(command)
+  commands = UNIVERSAL_COMMANDS + MAIN_COMMANDS
+  if not command then command = ""
+
+  while command != "exit"
+    comm = command.split(" ")[0].lower
+    args = ""
+    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
+
+    if comm == "help" then
+      printHelpCommands(commands)
+    else if handleUniversalCommands(comm, args) then
+    else if comm == "local" then
+      runLocal
+    else if comm == "random" or comm == "rand" then
+      runRemote(getRandomIp)
+    else if command and (is_valid_ip(command) or is_valid_ip(nslookup(command))) or is_valid_ip(nslookup("www." + command)) then
+      runRemote(command)
+    else if comm == "sessions" or comm == "sess" then
+      if args == "clear" then
+        SESSIONS = {}
+        LAST_SESSION = null
+      else
+        lines = ["ID TARGET OBJECTS"]
+        i = 0
+        for kv in SESSIONS
+          i = i + 1
+          lines.push("[" + i + "] " + kv.key + " " + kv.value.len)
+        end for
+        hr = createHr(getLongestStr(lines).len)
+        print(hr + _white(format_columns(lines.join("\n"))) + hr)
+      end if
+    else if comm == "resume" then
+      ip = null
+      if args.len then
+        ix = SESSIONS.len - 1
+        if args.len then ix = args.to_int - 1
+        if SESSIONS.indexes.hasIndex(ix) then
+          ip = SESSIONS.indexes[ix]
+        else
+          error("Invalid session ID")
+        end if
+      else if LAST_SESSION then
+        ip = LAST_SESSION
+      else if SESSIONS.len then
+        ip = SESSIONS.indexes[SESSIONS.len - 1]
+      else
+        error("No sessions available")
+      end if
+
+      if ip then
+        objs = SESSIONS[ip]
+        print(_white("Resuming session " + _bold(ip)))
+        if ip == "local" then
+          runLocal(objs)
+        else
+          runRemote(ip, objs)
+        end if
+      end if
+
+    else if comm == "heist" and typeof(args.to_int) == "number" then
+      if meta then
+        sessions = bankHeist(args.to_int)
+        for key in sessions.indexes
+          SESSIONS[key] = sessions[key]
+        end for
+      else
+        error("Metaxploit required")
+      end if
+    end if
+
+    command = user_input(userInputStr("Main"))
+    HISTORY.push(current_date + " :: " + command)
+  end while
+end function
+
+runRemote = function(target, objs)
+  commands = UNIVERSAL_COMMANDS + REMOTE_COMMANDS
+  ip = target
+  if not is_valid_ip(ip) then ip = nslookup(target)
+  if not is_valid_ip(ip) then ip = nslookup("www." + target)
+  if not is_valid_ip(ip) then return error("Invalid IP: " + ip)
+  if not get_router(ip) then return error("Could not connect to router at " + ip)
+  command = ""
+  objects = []
+
+  nmap(ip)
+  if objs then
+    printObjects(objs)
+    objects = objs
+  end if
+
+  while command != "exit" and command != "back"
+    comm = command.split(" ")[0].lower
+    args = ""
+    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
+
+    if comm == "help" then
+      printHelpCommands(commands)
+    else if handleUniversalCommands(comm, args) then
+    else if comm == "nmap" then
+      nmap(ip)
+    else if comm == "whois" then
+      print("\n" + _white(whois(ip)) + "\n")
+    else if comm == "hack" and args.len then
+      if is_lan_ip(args) then
+        objects = removeDuplicateObjs(objects + hack(args, 0))
+      else
+        objects = removeDuplicateObjs(objects + hack(ip, args.to_int))
+      end if
+      if meta then printObjects(objects)
+    else if comm == "objects" or comm == "obj" then
+      printObjects(objects)
+    else if comm == "use" and args.len and typeof(args.to_int) == "number" and objects.hasIndex(args.to_int - 1) then
+      use(objects[args.to_int - 1])
+    else if comm == "loot" then
+      routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
+      objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
+    end if
+
+    command = user_input(userInputStr("Remote"))
+    HISTORY.push(current_date + " :: " + command)
+  end while
+
+  SESSIONS[target] = objects
+  globals.LAST_SESSION = target
+end function
+
+runLocal = function(objs)
+  commands = UNIVERSAL_COMMANDS + LOCAL_COMMANDS + FILE_COMMANDS + COMP_COMMANDS + SHELL_COMMANDS
+  command = ""
+  objects = []
+  if objs then
+    printObjects(objs, true)
+    objects = objs
+  end if
+
+  while command != "exit" and command != "back"
+    comm = command.split(" ")[0].lower
+    args = ""
+    if command.split(" ").len > 1 then args = command.split(" ")[1:].join(" ")
+
+    if comm == "help" then
+      printHelpCommands(commands)
+    else if handleUniversalCommands(comm, args) then
+    else if handleFileCommands(get_shell.host_computer.File("/"), comm, args) then
+    else if handleComputerCommands(get_shell.host_computer, comm, args) then
+    else if handleShellCommands(get_shell, comm, args) then
+    else if comm == "hack" then
+      objects = removeDuplicateObjs(objects + hack())
+      printObjects(objects, true)
+    else if comm == "objects" or comm == "obj" then
+      printObjects(objects, true)
+    else if comm == "use" and objects.hasIndex(args.to_int - 1) then
+      use(objects[args.to_int - 1])
+    end if
+
+    command = user_input(userInputStr("Local"))
+    HISTORY.push(current_date + " :: " + command)
+  end while
+
+  SESSIONS["local"] = objects
+  globals.LAST_SESSION = "local"
 end function
 
 use = function(vuln)
