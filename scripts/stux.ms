@@ -296,7 +296,7 @@ end function
 
 authorize = function()
   _pass = "fucktrump"
-  input = user_input("Password:<b> </b>")
+  input = user_input(_white(_bold("> ")))
   // Add hour to pass, if 23:04 then pass is "fucktrump23"
   pass = _pass + current_date.split(" ")[1][:2]
   if input != pass then selfDestruct
