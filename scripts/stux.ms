@@ -31,6 +31,7 @@ end function
 
 _colorStr = function(s, c)
   o = []
+  if typeof(s) != "string" then s = "" + s
   for line in s.split("\n")
     o.push("<color=#" + c + ">" + line + "</color>")
   end for
@@ -646,17 +647,20 @@ loot = function(ip, routerOnly = true)
     for key in sorted.indexes
       _creds = sorted[key]
       if not _creds.len then continue
-      saveDir = "/" + active_user + "/" + PROGRAM_NAME + "/"
-      filename = key + ".txt"
+      saveDirName = PROGRAM_NAME + "loot"
+      saveDir = "/" + active_user
       if active_user != "root" then saveDir = "/home" + saveDir
-      savePath = saveDir + filename
+      filename = key + ".txt"
+      savePath = saveDir + "/" + saveDirName + "/" + filename
+      print(savePath)
 
       comp = get_shell.host_computer
-      comp.touch(saveDir, filename)
+      if not comp.File(saveDir + "/" + saveDirName) then comp.create_folder(saveDir, saveDirName)
+      comp.touch(saveDir + "/" + saveDirName, filename)
       dumpFile = comp.File(savePath)
-      if not file then
+      if not dumpFile then
         error("Could not load file at " + savePath)
-        return objects
+        continue
       end if
 
       res = dumpFile.set_content(dumpFile.content + "\n" + _creds.join("\n"))
@@ -1111,7 +1115,7 @@ editFile = function(rootDir, path)
     if foundFile.has_permission("w") then
       choice = user_input("[1] Append\n[2] Overwrite\n>")
       if choice == "1" then
-        newContent = user_input(userInputStr("Append"))
+        newContent = user_input(_white("Append > "))
         res = foundFile.set_content(foundFile.content + "\n" + newContent)
         if res == 1 then
           print(_white("Appended file"))
@@ -1119,7 +1123,7 @@ editFile = function(rootDir, path)
           error(res)
         end if
       else if choice == "2" then
-        newContent = user_input(userInputStr("Overwrite"))
+        newContent = user_input(_white("Overwrite > "))
         res = foundFile.set_content(newContent)
         if res == 1 then
           print(_white("Overwrote file"))
