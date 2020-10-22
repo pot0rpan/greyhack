@@ -557,8 +557,8 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   return objects
 end function
 
-loot = function(ip, routerOnly = true, fileNames)
-  if not fileNames then fileNames = ["Bank.txt","Mail.txt","passwd"]
+loot = function(ip, routerOnly = true)
+  fileNames = ["Bank.txt","Mail.txt","passwd"]
 
   router = get_router(ip)
   if not meta then
@@ -626,35 +626,48 @@ loot = function(ip, routerOnly = true, fileNames)
   end for
 
   if creds.len then
+    sorted = { "passwds": [], "banks": [], "mails": [] }
     creds = removeDuplicateStrs(creds)
     hr = createHr(getLongestStr(creds).len)
     out = []
     for cred in creds
       out.push(_white(cred))
+
+      if cred.indexOf("@") != null then
+        sorted.mails.push(cred)
+      else if typeof(cred.split(":")[0].to_int) == "number" then
+        sorted.banks.push(cred)
+      else
+        sorted.passwds.push(cred)
+      end if
     end for
     print(hr + out.join("\n") + hr)
 
-    saveDir = "/" + active_user + "/" + PROGRAM_NAME + "/"
-    filename = "loot.txt"
-    if active_user != "root" then saveDir = "/home" + saveDir
-    savePath = saveDir + filename
+    for key in sorted.indexes
+      _creds = sorted[key]
+      if not _creds.len then continue
+      saveDir = "/" + active_user + "/" + PROGRAM_NAME + "/"
+      filename = key + ".txt"
+      if active_user != "root" then saveDir = "/home" + saveDir
+      savePath = saveDir + filename
 
-    comp = get_shell.host_computer
-    comp.touch(saveDir, filename)
-    dumpFile = comp.File(savePath)
-    if not file then
-      error("Could not load file at " + savePath)
-      return objects
-    end if
+      comp = get_shell.host_computer
+      comp.touch(saveDir, filename)
+      dumpFile = comp.File(savePath)
+      if not file then
+        error("Could not load file at " + savePath)
+        return objects
+      end if
 
-    res = dumpFile.set_content(dumpFile.content + "\n" + creds.join("\n"))
-    if res == 1 then
-      print("\n" + _white("Appended " + creds.len +" new accounts to file at " + savePath))
-    else
-      error(res)
-    end if
+      res = dumpFile.set_content(dumpFile.content + "\n" + _creds.join("\n"))
+      if res == 1 then
+        print(_white("Appended " + _creds.len +" new accounts to file at " + savePath))
+      else
+        error(res)
+      end if
+    end for
   else
-    error("No bank credential files found")
+    error("No credential files found")
   end if
 
   return objects
@@ -664,16 +677,11 @@ bankHeist = function(num)
   _sessions = {}
   routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
 
-  fileNames = null
-  print(_white("Enter comma separated file names to search for"))
-  input = user_input(_white("Or hit Enter for default `Bank.txt,Mail.txt,passwd` > "))
-  if input.len then fileNames = input.split(",")
-
   i = 0
   while i < num
     ip = getRandomIp
     print(_white("[" + (i + 1) + "/" + num + "] Targeting " + _bold(ip)))
-    objs = loot(ip, routerOnly, fileNames)
+    objs = loot(ip, routerOnly)
     if objs.len then _sessions[ip] = objs
     i = i + 1
   end while
@@ -800,11 +808,7 @@ runRemote = function(target, objs)
       use(objects[args.to_int - 1])
     else if comm == "loot" then
       routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
-      fileNames = null
-      print(_white("Enter comma separated file names to search for"))
-      input = user_input(_white("Or hit Enter for default `Bank.txt,Mail.txt,passwd` > "))
-      if input.len then fileNames = input.split(",")
-      objects = removeDuplicateObjs(objects + loot(ip, routerOnly, fileNames))
+      objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
     end if
 
     command = user_input(userInputStr("Remote"))
