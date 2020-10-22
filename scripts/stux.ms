@@ -557,7 +557,9 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   return objects
 end function
 
-loot = function(ip, routerOnly = true)
+loot = function(ip, routerOnly = true, fileNames)
+  if not fileNames then fileNames = ["Bank.txt","Mail.txt","passwd"]
+
   router = get_router(ip)
   if not meta then
     error("Metaxploit required")
@@ -611,11 +613,11 @@ loot = function(ip, routerOnly = true)
       continue
     end if
 
-    foundFiles = dirSearch(rootDir, "Bank.txt")
+    allFiles = dirSearch(rootDir)
 
-    for found in foundFiles
+    for found in allFiles
       file = found.obj
-      if file.name == "Bank.txt" and not file.is_binary and file.has_permission("r") then
+      if fileNames.indexOf(file.name) != null and not file.is_binary and file.has_permission("r") then
         for line in file.content.split("\n")
           if line.len and line.indexOf(":") != null then creds.push(line)
         end for
@@ -625,8 +627,15 @@ loot = function(ip, routerOnly = true)
 
   if creds.len then
     creds = removeDuplicateStrs(creds)
+    hr = createHr(getLongestStr(creds).len)
+    out = []
+    for cred in creds
+      out.push(_white(cred))
+    end for
+    print(hr + out.join("\n") + hr)
+
     saveDir = "/" + active_user + "/" + PROGRAM_NAME + "/"
-    filename = "banks.txt"
+    filename = "loot.txt"
     if active_user != "root" then saveDir = "/home" + saveDir
     savePath = saveDir + filename
 
@@ -652,13 +661,19 @@ loot = function(ip, routerOnly = true)
 end function
 
 bankHeist = function(num)
-  routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
   _sessions = {}
+  routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
+
+  fileNames = null
+  print(_white("Enter comma separated file names to search for"))
+  input = user_input(_white("Or hit Enter for default `Bank.txt,Mail.txt,passwd` > "))
+  if input.len then fileNames = input.split(",")
+
   i = 0
   while i < num
     ip = getRandomIp
     print(_white("[" + (i + 1) + "/" + num + "] Targeting " + _bold(ip)))
-    objs = loot(ip, routerOnly)
+    objs = loot(ip, routerOnly, fileNames)
     if objs.len then _sessions[ip] = objs
     i = i + 1
   end while
@@ -689,6 +704,7 @@ runMain = function(command)
       if args == "clear" then
         SESSIONS = {}
         LAST_SESSION = null
+        print(_white("Sessions cleared"))
       else
         lines = ["ID TARGET OBJECTS"]
         i = 0
@@ -784,7 +800,11 @@ runRemote = function(target, objs)
       use(objects[args.to_int - 1])
     else if comm == "loot" then
       routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
-      objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
+      fileNames = null
+      print(_white("Enter comma separated file names to search for"))
+      input = user_input(_white("Or hit Enter for default `Bank.txt,Mail.txt,passwd` > "))
+      if input.len then fileNames = input.split(",")
+      objects = removeDuplicateObjs(objects + loot(ip, routerOnly, fileNames))
     end if
 
     command = user_input(userInputStr("Remote"))
@@ -920,10 +940,14 @@ handleUniversalCommands = function(comm, args = "")
     print(hr + _white(res) + hr)
   else if comm == "decipher" or comm == "dec" then
     decipher(args)
-  else if comm == "history" then
+  else if comm == "history" or comm == "hist" then
     hr = createHr(getLongestStr(HISTORY).len)
-    print(hr + _white(HISTORY.join("\n")) + hr)
-  else if comm == "ifconfig" then
+    out = []
+    for hist in HISTORY
+      out.push(_white(hist))
+    end for
+    print(hr + out.join("\n") + hr)
+  else if comm == "ifconfig" or comm == "if" then
     ifconfig
   else
     handled = false
@@ -1363,7 +1387,7 @@ MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" 
 MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
 MAIN_COMMANDS.push({ "title": "sessions [clear?]", "desc": "Show background sessions" })
 MAIN_COMMANDS.push({ "title": "resume [sess id?]", "desc": "Resume specific or most recent background session" })
-MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal bank credentials from random IPs" })
+MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal credentials from random IPs" })
 
 REMOTE_COMMANDS = []
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
@@ -1371,7 +1395,7 @@ REMOTE_COMMANDS.push({ "title": "whois", "desc": "Get whois info" })
 REMOTE_COMMANDS.push({ "title": "hack [sub-router lan or port]", "desc": "Scan port for vulnerabilities" })
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
-REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack bank creds from machines connected to router" })
+REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack creds from machines connected to router" })
 
 LOCAL_COMMANDS = []
 LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabilities" })
