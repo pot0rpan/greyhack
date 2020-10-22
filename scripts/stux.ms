@@ -251,7 +251,7 @@ end function
 
 selfDestruct = function()
   get_shell.host_computer.File(program_path).delete
-  exit(_red(_bold("SELF DESTRUCT INITIATED")))
+  exit
 end function
 
 guessPerms = function(res)
@@ -1436,8 +1436,8 @@ REMOTE_SHELL_COMMANDS.push({ "title": "pivot", "desc": "Upload necessary tools t
 REMOTE_SHELL_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on target (root only)" })
 
 meta = null
-authorize
 printHeader
+authorize
 
 commandAndArgs = ""
 if params.len > 0 then commandAndArgs = params.join(" ")
