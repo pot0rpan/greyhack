@@ -252,6 +252,10 @@ end function
 
 selfDestruct = function()
   get_shell.host_computer.File(program_path).delete
+  userTrashPath = "/" + active_user + "/.Trash/"
+  if active_user != "root" then userTrashPath = "/home" + userTrashPath
+  trashFile = get_shell.host_computer.File(userTrashPath + program_path.split("/")[-1])
+  if trashFile then trashFile.delete
   exit
 end function
 
@@ -652,7 +656,6 @@ loot = function(ip, routerOnly = true)
       if active_user != "root" then saveDir = "/home" + saveDir
       filename = key + ".txt"
       savePath = saveDir + "/" + saveDirName + "/" + filename
-      print(savePath)
 
       comp = get_shell.host_computer
       if not comp.File(saveDir + "/" + saveDirName) then comp.create_folder(saveDir, saveDirName)
