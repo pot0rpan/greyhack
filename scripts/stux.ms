@@ -330,6 +330,14 @@ loadVulns = function(metaLib)
   return null
 end function
 
+resolveIp = function(_ip)
+  ip = _ip
+  if not is_valid_ip(ip) then ip = nslookup(_ip)
+  if not is_valid_ip(ip) then ip = nslookup("www." + _ip)
+  if not is_valid_ip(ip) then return null
+  return ip
+end function
+
 // General functions
 //-----------------------------------------
 decipher = function(str)
@@ -574,12 +582,11 @@ loot = function(ip, routerOnly = true)
     return []
   end if
 
-  lans = router.devices_lan_ip
   objects = []
   creds = []
 
   // Router -> LAN
-  for lan in lans
+  for lan in router.devices_lan_ip
     if lan == router.local_ip then continue
     print(_white("Scanning " + _bold(lan) + "\n"))
     objects = removeDuplicateObjs(objects + hack(ip, 0, lan, null))
@@ -695,6 +702,113 @@ bankHeist = function(num)
   return _sessions
 end function
 
+findMachines = function(numOrPath)
+  _sessions = {}
+  types = {}
+  types["shop"] = { "path": "/Public/htdocs/downloads/nmap", "found": [] }
+  types["hackshop"] = { "path": "/Public/htdocs/downloads/AdminMonitor.exe", "found": [] }
+  types["bank"] = { "path": "/Public/htdocs/website.html", "content": "RegisterBank", "found": [] }
+  types["mail"] = { "path": "/Public/htdocs/website.html", "content": "RegisterMail", "found": [] }
+
+  ips = []
+  if typeof(numOrPath) == "number" then
+    // Random IPs
+    for i in range(1, numOrPath)
+      ips.push(getRandomIp)
+    end for
+  else
+    // IP list file
+    file = get_shell.host_computer.File(numOrPath)
+    if not file or not file.has_permission("r") then
+      error("Could not load file")
+      return {}
+    end if
+    for line in file.content.split("\n")
+      if is_valid_ip(resolveIp(line.trim)) then ips.push(resolveIp(line.trim))
+    end for
+  end if
+
+  i = 0
+  for ip in ips
+    print(_white("[" + (i + 1) + "/" + ips.len + "] Targeting " + _bold(ip)))
+    objs = hack(ip, 80, null, null)
+
+    if objs.len then
+      _sessions[ip] = objs
+
+      for obj in objs
+        rootDir = null
+        if obj.type == "file" then
+          rootDir = getRootDir(obj.res)
+        else if obj.type == "computer" then
+          rootDir = obj.res.File("/")
+        else if obj.type == "shell" then
+          rootDir = obj.res.host_computer.File("/")
+        else
+          continue
+        end if
+
+        allFiles = dirSearch(rootDir)
+
+        // Loop through files searching for specific ones
+        for found in allFiles
+          file = found.obj
+          for type in types.indexes
+            if types[type].found.indexOf(ip) != null then continue
+            if types[type].path == file.path then
+              if types[type].hasIndex("content") and file.has_permission("r") then
+                if typeof(file.content) == "string" and file.content.indexOf(types[type].content) != null then
+                  types[type].found.push(ip)
+                  continue
+                end if
+              else
+                types[type].found.push(ip)
+                continue
+              end if
+            end if
+          end for
+        end for
+      end for
+    end if
+
+    i = i + 1
+  end for
+
+  success = false
+  for type in types.indexes
+    if types[type].found.len then
+      success = true
+      print(_white("Found " + types[type].found.len + " " + type + "s"))
+      found = types[type].found
+      if not found.len then continue
+      saveDirName = PROGRAM_NAME + "loot"
+      saveDir = "/" + active_user
+      if active_user != "root" then saveDir = "/home" + saveDir
+      filename = type + "s.txt"
+      savePath = saveDir + "/" + saveDirName + "/" + filename
+
+      comp = get_shell.host_computer
+      if not comp.File(saveDir + "/" + saveDirName) then comp.create_folder(saveDir, saveDirName)
+      comp.touch(saveDir + "/" + saveDirName, filename)
+      dumpFile = comp.File(savePath)
+      if not dumpFile then
+        error("Could not load file at " + savePath)
+        continue
+      end if
+
+      res = dumpFile.set_content(removeDuplicateStrs(dumpFile.content.split("\n") + found).join("\n"))
+      if res == 1 then
+        print(_white("Appended " + found.len +" new IPs to file at " + savePath))
+      else
+        error(res)
+      end if
+    end if
+  end for
+
+  if not success then error("No interesting machines found")
+  return _sessions
+end function
+
 // Loops and handlers
 //-----------------------------------------
 runMain = function(command)
@@ -713,7 +827,7 @@ runMain = function(command)
       runLocal
     else if comm == "random" or comm == "rand" then
       runRemote(getRandomIp)
-    else if command and (is_valid_ip(command) or is_valid_ip(nslookup(command))) or is_valid_ip(nslookup("www." + command)) then
+    else if command and is_valid_ip(resolveIp(command)) then
       runRemote(command)
     else if comm == "sessions" or comm == "sess" then
       if args == "clear" then
@@ -757,10 +871,20 @@ runMain = function(command)
           runRemote(ip, objs)
         end if
       end if
-
     else if comm == "heist" and typeof(args.to_int) == "number" then
       if meta then
         sessions = bankHeist(args.to_int)
+        for key in sessions.indexes
+          SESSIONS[key] = sessions[key]
+        end for
+      else
+        error("Metaxploit required")
+      end if
+    else if comm == "find" and args.len then
+      if meta then
+        numOrPath = args
+        if typeof(numOrPath.to_int) == "number" then numOrPath = numOrPath.to_int
+        sessions = findMachines(numOrPath)
         for key in sessions.indexes
           SESSIONS[key] = sessions[key]
         end for
@@ -776,10 +900,8 @@ end function
 
 runRemote = function(target, objs)
   commands = UNIVERSAL_COMMANDS + REMOTE_COMMANDS
-  ip = target
-  if not is_valid_ip(ip) then ip = nslookup(target)
-  if not is_valid_ip(ip) then ip = nslookup("www." + target)
-  if not is_valid_ip(ip) then return error("Invalid IP: " + ip)
+  ip = resolveIp(target)
+  if not ip then return error("Invalid target: " + target)
   if not get_router(ip) then return error("Could not connect to router at " + ip)
   command = ""
   objects = []
@@ -1399,6 +1521,7 @@ MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" 
 MAIN_COMMANDS.push({ "title": "sessions [clear?]", "desc": "Show background sessions" })
 MAIN_COMMANDS.push({ "title": "resume [sess id?]", "desc": "Resume specific or most recent background session" })
 MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal credentials from random IPs" })
+MAIN_COMMANDS.push({ "title": "find [num IPs or IP list path]", "desc": "Loop through IPs to find interesting machines" })
 
 REMOTE_COMMANDS = []
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
@@ -1447,5 +1570,8 @@ printHeader
 authorize
 
 commandAndArgs = ""
-if params.len > 0 then commandAndArgs = params.join(" ")
+if params.len > 0 then
+  commandAndArgs = params.join(" ")
+  HISTORY.push(current_date + " :: " + commandAndArgs)
+end if
 runMain(commandAndArgs)
