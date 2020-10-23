@@ -1,7 +1,7 @@
 // Util functions
 //-----------------------------------------
 loadLibrary = function(libFileName)
-	paths = [get_shell.host_computer.current_path, "/lib"]
+	paths = [get_shell.host_computer.current_path,"/lib","/home/guest"]
 	for p in paths
 		lib = include_lib(p + "/" + libFileName)
 		if lib then return lib
@@ -251,7 +251,9 @@ removeDuplicateStrs = function(strs)
 end function
 
 selfDestruct = function()
-  get_shell.host_computer.File(program_path).delete
+  _self = get_shell.host_computer.File(program_path)
+  if not _self or not _self.has_permission("w") then return
+  _self.delete
   userTrashPath = "/" + active_user + "/.Trash/"
   if active_user != "root" then userTrashPath = "/home" + userTrashPath
   trashFile = get_shell.host_computer.File(userTrashPath + program_path.split("/")[-1])
@@ -675,7 +677,7 @@ loot = function(ip, routerOnly = true)
 
       res = dumpFile.set_content(dumpFile.content + "\n" + _creds.join("\n"))
       if res == 1 then
-        print(_white("Appended " + _creds.len +" new accounts to file at " + savePath))
+        print(_white("Appended " + _creds.len +" accounts to file at " + savePath))
       else
         error(res)
       end if
@@ -689,13 +691,11 @@ end function
 
 bankHeist = function(num)
   _sessions = {}
-  routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
-
   i = 0
   while i < num
     ip = getRandomIp
     print(_white("[" + (i + 1) + "/" + num + "] Targeting " + _bold(ip)))
-    objs = loot(ip, routerOnly)
+    objs = loot(ip)
     if objs.len then _sessions[ip] = objs
     i = i + 1
   end while
@@ -733,43 +733,47 @@ findMachines = function(numOrPath)
     print(_white("[" + (i + 1) + "/" + ips.len + "] Targeting " + _bold(ip)))
     objs = hack(ip, 80, null, null)
 
-    if objs.len then
-      _sessions[ip] = objs
+    _sessions[ip] = objs
 
-      for obj in objs
-        rootDir = null
-        if obj.type == "file" then
-          rootDir = getRootDir(obj.res)
-        else if obj.type == "computer" then
-          rootDir = obj.res.File("/")
-        else if obj.type == "shell" then
-          rootDir = obj.res.host_computer.File("/")
+    for obj in objs
+      // Get root dir file
+      rootDir = null
+      if obj.type == "file" then
+        rootDir = getRootDir(obj.res)
+      else if obj.type == "computer" then
+        rootDir = obj.res.File("/")
+      else if obj.type == "shell" then
+        rootDir = obj.res.host_computer.File("/")
+      else
+        // Try all objs until one actually exists
+        continue
+      end if
+
+      // Search for specific files
+      // If a type matches, break and continue to next ip
+      foundMachine = false
+      for type in types.indexes
+        if foundMachine or types[type].found.indexOf(ip) != null then break
+        file = getSpecificFile(rootDir, types[type].path)
+        if not file then continue
+
+        if types[type].hasIndex("content") and not file.is_binary then
+          // Check file contents
+          if file.has_permission("r") and typeof(file.content) == "string" and file.content.indexOf(types[type].content) != null then
+            types[type].found.push(ip)
+            foundMachine = true
+          end if
         else
-          continue
+          // Just check file existence
+          types[type].found.push(ip)
+          foundMachine = true
         end if
-
-        allFiles = dirSearch(rootDir)
-
-        // Loop through files searching for specific ones
-        for found in allFiles
-          file = found.obj
-          for type in types.indexes
-            if types[type].found.indexOf(ip) != null then continue
-            if types[type].path == file.path then
-              if types[type].hasIndex("content") and file.has_permission("r") then
-                if typeof(file.content) == "string" and file.content.indexOf(types[type].content) != null then
-                  types[type].found.push(ip)
-                  continue
-                end if
-              else
-                types[type].found.push(ip)
-                continue
-              end if
-            end if
-          end for
-        end for
       end for
-    end if
+
+      // All the checked files should be readable by guest,
+      // so should be fine to continue on to next IP
+      break
+    end for
 
     i = i + 1
   end for
@@ -784,7 +788,7 @@ findMachines = function(numOrPath)
       saveDirName = PROGRAM_NAME + "loot"
       saveDir = "/" + active_user
       if active_user != "root" then saveDir = "/home" + saveDir
-      filename = type + "s.txt"
+      filename = type + "IPs.txt"
       savePath = saveDir + "/" + saveDirName + "/" + filename
 
       comp = get_shell.host_computer
@@ -798,7 +802,7 @@ findMachines = function(numOrPath)
 
       res = dumpFile.set_content(removeDuplicateStrs(dumpFile.content.split("\n") + found).join("\n"))
       if res == 1 then
-        print(_white("Appended " + found.len +" new IPs to file at " + savePath))
+        print(_white("Appended " + found.len +" IPs to file at " + savePath))
       else
         error(res)
       end if
@@ -891,6 +895,8 @@ runMain = function(command)
       else
         error("Metaxploit required")
       end if
+    else if comm == "banner" then
+      printHeader
     end if
 
     command = user_input(userInputStr("Main"))
@@ -1515,13 +1521,14 @@ UNIVERSAL_COMMANDS.push({ "title": "ifconfig", "desc": "See local connection inf
 UNIVERSAL_COMMANDS.push({ "title": "history", "desc": "Print command history" })
 
 MAIN_COMMANDS = []
+MAIN_COMMANDS.push({ "title": "info", "desc": "Print header and metaxploit version" })
 MAIN_COMMANDS.push({ "title": "[target ip or url]", "desc": "Start hacking the specified target" })
 MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" })
 MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
 MAIN_COMMANDS.push({ "title": "sessions [clear?]", "desc": "Show background sessions" })
 MAIN_COMMANDS.push({ "title": "resume [sess id?]", "desc": "Resume specific or most recent background session" })
 MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal credentials from random IPs" })
-MAIN_COMMANDS.push({ "title": "find [num IPs or IP list path]", "desc": "Loop through IPs to find interesting machines" })
+MAIN_COMMANDS.push({ "title": "find [num IPs or list path]", "desc": "Loop through IPs to find interesting machines" })
 
 REMOTE_COMMANDS = []
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
