@@ -114,6 +114,18 @@ cleanup = function()
   comp = get_shell.host_computer
   count = 0
 
+  init = comp.File("/lib/init.so")
+  net = comp.File("/lib/net.so")
+  if init.is_binary or net.is_binary then print(color.apply(color.INFO, "[Cleanup]") + " Secured vulnerable libs")
+  if init.is_binary then
+    init.delete
+    comp.touch("/lib", "init.so")
+  end if
+  if net.is_binary then
+    net.delete
+    comp.touch("/lib", "net.so")
+  end if
+
   count = count + deleteMatchingFiles(getFiles("Config"), [ "Mail.txt", "Bank.txt" ])
   count = count + deleteMatchingFiles(comp.File("/etc").get_files, "passwd")
   count = count + deleteMatchingFiles(getFiles(".Trash"))
