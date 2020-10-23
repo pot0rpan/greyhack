@@ -59,7 +59,7 @@ _bold = function(s)
 end function
 
 printHeader = function()
-  print(_white(_bold("[" + _blue(PROGRAM_NAME) + "] by Pot")))
+  print(_bold(_blue(PROGRAM_NAME)))
   version = getMetaVersion
   if version then
     print(_grey("Using metaxploit v" + getMetaVersion))
@@ -597,6 +597,8 @@ loot = function(ip, routerOnly = true)
   // Open ports
   if not routerOnly then
     for port in router.used_ports
+      // Skip routers and switches, they need in-network
+      if port.port_number == 8080 then continue
       // Only scan if did not access machine through router
       skip = false
       for obj in objects
@@ -695,7 +697,7 @@ bankHeist = function(num)
   while i < num
     ip = getRandomIp
     print(_white("[" + (i + 1) + "/" + num + "] Targeting " + _bold(ip)))
-    objs = loot(ip)
+    objs = loot(ip, false)
     if objs.len then _sessions[ip] = objs
     i = i + 1
   end while
