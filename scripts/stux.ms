@@ -691,7 +691,7 @@ loot = function(ip, routerOnly = true)
   return objects
 end function
 
-bankHeist = function(num)
+heist = function(num)
   _sessions = {}
   i = 0
   while i < num
@@ -879,7 +879,7 @@ runMain = function(command)
       end if
     else if comm == "heist" and typeof(args.to_int) == "number" then
       if meta then
-        sessions = bankHeist(args.to_int)
+        sessions = heist(args.to_int)
         for key in sessions.indexes
           SESSIONS[key] = sessions[key]
         end for
