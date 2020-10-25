@@ -371,7 +371,7 @@ nmap = function(ip, hubLans)
   if meta then netSession = meta.net_use(ip)
 
   routerLib = { "version": "unknown"}
-  if netSession then routerLib = netSession.dump_lib
+  if netSession and netSession.dump_lib then routerLib = netSession.dump_lib
   portsStrs = ["0 X X " + type + " " + routerLib.version + " " + hub.local_ip]
   
   for port in hub.used_ports
