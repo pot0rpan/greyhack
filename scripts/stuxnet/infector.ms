@@ -9,10 +9,11 @@ SERVER_PASS = "Orveyoun"
 SERVER_STORAGE_DIR = "/root"
 SERVER_CMD_NAME = "cmd"
 SERVER_BOTS_DIR_NAME = "bots" // dir name to save ip files in
+SERVER_HASHES_FILE = "hashes" // target root hashes get uploaded here if manual decryption necessary
 HOST_STORAGE_DIR = "/home/guest/Desktop" // Location to store following files
 HOST_BUILD_NAME = ".x.src" // File name to save bin src as while overwriting
 HOST_PASSWD_NAME = ".Gift.txt" // File name to save root password to
-RATE_LIMIT = 10
+RATE_LIMIT = 5
 
 command = {}
 
@@ -757,7 +758,23 @@ runRat = function(ip, port, user, pass)
 		server.host_computer.touch(""" + SERVER_STORAGE_DIR + "/" + SERVER_BOTS_DIR_NAME + """, userIp)
     botFile = server.host_computer.File(""" + SERVER_STORAGE_DIR + "/" + SERVER_BOTS_DIR_NAME + "/" + """ + userIp)
 		newEntry = [current_date]
-		if rootPass then newEntry = [current_date, rootPass]
+		if rootPass then
+			newEntry = [current_date, rootPass]
+		else
+			// No root pass known for host, try copying /etc/passwd to server for manual decryption
+			passwd = host.host_computer.File(""/etc/passwd"")
+			if passwd and passwd.has_permission(""r"") and passwd.content.indexOf(""root"") != null then
+				server.host_computer.touch(""" + SERVER_STORAGE_DIR + """, """ + SERVER_HASHES_FILE + """)
+				hashesFile = server.host_computer.File(""" + SERVER_STORAGE_DIR + "/" + SERVER_HASHES_FILE + """)
+
+				for line in passwd.content.split(""\n"")
+					if line.indexOf(""root"") != null and hashesFile.content.indexOf(line) == null then
+						hashesFile.set_content(hashesFile.content + ""\n"" + userIp + ""\n"" + line)
+						break
+					end if
+				end for
+			end if
+		end if
 		botFile.set_content(newEntry.join(""::""))
 	end if
 
