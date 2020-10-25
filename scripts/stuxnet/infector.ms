@@ -460,7 +460,7 @@ else
     shell.host_computer.touch(""" + HOST_STORAGE_DIR + """, """ + HOST_PASSWD_NAME + """)
     passFile = shell.host_computer.File(""" + HOST_STORAGE_DIR + "/" + HOST_PASSWD_NAME + """)
   end if
-  if passFile and passFile.has_permission(""w"") and not passFile.content.trim.len then
+  if passFile and passFile.has_permission(""w"") then
     passFile.set_content(inputPass)
   end if
   // ---
@@ -834,7 +834,11 @@ init = function()
   for key in keys
     lcomputer.touch("/bin/tmp",key+".src")
     scbuild = lcomputer.File("/bin/tmp/"+key+".src")
-    scbuild.set_content(ratCode+"\n"+command[key])
+		if key == "sudo" then
+			scbuild.set_content(command[key])
+		else
+    	scbuild.set_content(ratCode+"\n"+command[key])
+		end if
     lshell.build("/bin/tmp/"+key+".src","/bin")
     scbuild.set_content("")
   end for
