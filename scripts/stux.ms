@@ -322,13 +322,48 @@ scanLib = function(metaLib)
     end for
   end for
 
-  VULNS[metaLib.lib_name + metaLib.version] = results
+  key = metaLib.lib_name + metaLib.version
+  VULNS[key] = results
+
+  // Save vulns to file if param supplied
+  if meta and isAParam("-s") or isAParam("--save") then
+    metaVersion = getMetaVersion
+    get_shell.host_computer.create_folder("/root", "stuxvulns")
+    get_shell.host_computer.create_folder("/root/stuxvulns", metaVersion)
+    get_shell.host_computer.touch("/root/stuxvulns/" + metaVersion, key)
+    vulnsFile = get_shell.host_computer.File("/root/stuxvulns/" + metaVersion + "/" + key)
+    if not vulnsFile then return results
+
+    out = []
+    for vuln in results
+      out.push(vuln.mem + "::" + vuln.val)
+    end for
+    vulnsFile.set_content(out.join("\n"))
+  end if
+
   return results
 end function
 
 loadVulns = function(metaLib)
   key = metaLib.lib_name + metaLib.version
   if VULNS.hasIndex(key) then return VULNS[key]
+
+  if meta and isAParam("-s") or isAParam("--save") then
+    metaVersion = getMetaVersion
+    if not metaVersion then return null
+    vulnsFile = get_shell.host_computer.File("/root/stuxvulns/" + metaVersion + "/" + key)
+    if not vulnsFile or not vulnsFile.content.len then return null
+    vulns = []
+    for line in vulnsFile.content.split("\n")
+      split = line.split("::")
+      if split.len != 2 then continue
+      vulns.push({ "mem": split[0], "val": split[1] })
+    end for
+    if vulns.len then
+      VULNS[key] = vulns
+      return vulns
+    end if
+  end if
   return null
 end function
 
