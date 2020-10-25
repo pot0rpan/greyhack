@@ -932,10 +932,10 @@ init = function()
     	scbuild.set_content(ratCode+"\n"+command[key])
 		end if
     lshell.build("/bin/tmp/"+key+".src","/bin")
-    // scbuild.set_content("")
+    scbuild.set_content("")
   end for
 
-  // lcomputer.File("/bin/tmp").delete
+  lcomputer.File("/bin/tmp").delete
 
   // Create hidden passsword file to know bins have been overwritten
   // Infected sudo command will then populate this file for rat priv esc
