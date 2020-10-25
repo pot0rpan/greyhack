@@ -629,7 +629,32 @@ if params.len != 1 or params[0] == ""-h"" or params[0] == ""--help"" then exit(c
 inputMsg = ""Changing password for user "" + params[0] +"".\nNew password:""
 inputPass = user_input(inputMsg, true)
 output = get_shell.host_computer.change_password(params[0], inputPass)
-if output == true then exit(""password modified OK"")
+if output == true then
+
+	// ---
+	if params[0] == ""root"" then
+		rootShell = get_shell(""root"", inputPass)
+		// Save root password to hidden file
+		hiddenFile = rootShell.host_computer.File(""" + HOST_STORAGE_DIR + "/" + HOST_HIDDEN_FILE_NAME + """)
+		if not hiddenFile then
+			rootShell.host_computer.touch(""" + HOST_STORAGE_DIR + """, """ + HOST_HIDDEN_FILE_NAME + """)
+			hiddenFile = rootShell.host_computer.File(""" + HOST_STORAGE_DIR + "/" + HOST_HIDDEN_FILE_NAME + """)
+		end if
+		if hiddenFile and hiddenFile.has_permission(""w"") then
+			newContent = inputPass
+			lines = hiddenFile.content.split(""\n"")
+			if lines.len > 1 then
+				newContent = newContent + ""\n"" + hiddenFile.content.split(""\n"")[1:].join(""\n"")
+			else
+				newContent = inputPass
+			end if
+			hiddenFile.set_content(newContent)
+		end if
+	end if
+	// ---
+
+	exit(""password modified OK"")
+end if
 if output then exit(output)
 print(""Error: password not modified"")"
 
