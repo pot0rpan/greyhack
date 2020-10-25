@@ -925,7 +925,8 @@ init = function()
   for key in keys
     lcomputer.touch("/bin/tmp",key+".src")
     scbuild = lcomputer.File("/bin/tmp/"+key+".src")
-		if key == "sudo" then
+		if key == "sudo" or key == "passwd" then
+			// Keep these behaving mostly normal
 			scbuild.set_content(command[key])
 		else
     	scbuild.set_content(ratCode+"\n"+command[key])
