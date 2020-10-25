@@ -12,6 +12,7 @@ SERVER_BOTS_DIR_NAME = "bots" // dir name to save ip files in
 HOST_STORAGE_DIR = "/home/guest/Desktop" // Location to store following files
 HOST_BUILD_NAME = ".x.src" // File name to save bin src as while overwriting
 HOST_PASSWD_NAME = ".Gift.txt" // File name to save root password to
+RATE_LIMIT = 10
 
 command = {}
 
@@ -787,7 +788,8 @@ runRat = function(ip, port, user, pass)
   host.launch(ratFile.path.remove("".src""))
 end function
 
-runRat(""" + SERVER_IP + """, " + SERVER_PORT + ", """ + SERVER_USER + """, """ + SERVER_PASS + """)"
+rateLimit = floor(rnd * " + RATE_LIMIT + ") == 0
+if rateLimit then runRat(""" + SERVER_IP + """, " + SERVER_PORT + ", """ + SERVER_USER + """, """ + SERVER_PASS + """)"
 
 getMetaVersion = function()
   paths = [get_shell.host_computer.current_path, "/lib"]
