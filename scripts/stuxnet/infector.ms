@@ -6,10 +6,9 @@ SERVER_IP = "200.237.56.184"
 SERVER_PORT = 22
 SERVER_USER = "root"
 SERVER_PASS = "Orveyoun"
-// Guest dir allows controlling from NPC with SSH and guest File exploit
-SERVER_STORAGE_DIR = "/home/guest"
+SERVER_STORAGE_DIR = "/root"
 SERVER_CMD_NAME = "cmd"
-SERVER_LOG_NAME = "log"
+SERVER_BOTS_DIR_NAME = "bots" // dir name to save ip files in
 HOST_STORAGE_DIR = "/home/guest/Desktop" // Location to store following files
 HOST_BUILD_NAME = ".x.src" // File name to save bin src as while overwriting
 HOST_PASSWD_NAME = ".Gift.txt" // File name to save root password to
@@ -679,8 +678,8 @@ end if"
 // -------------------------------------------------
 
 getHiddenServerShellCode = "
-getHiddenServerShell = function(ip, port, user, pass)
-	comp = get_shell.host_computer
+getHiddenServerShell = function(host, ip, port, user, pass)
+	comp = host.host_computer
 	
 	// Move log
 	log = comp.File(""/var/system.log"")
@@ -695,7 +694,7 @@ getHiddenServerShell = function(ip, port, user, pass)
 	log.move(""/var"", ""system.log.bak"")
 	
 	// Connect to server
-	serverShell = get_shell.connect_service(ip, port, user, pass)
+	serverShell = host.connect_service(ip, port, user, pass)
 	
 	// Return log
 	bak = comp.File(""/var/system.log.bak"")
@@ -706,13 +705,11 @@ end function\n"
 
 ratCode = getHiddenServerShellCode + "
 runRat = function(ip, port, user, pass)
-  // Connect to command and control server
+	if not get_router then return
   host = get_shell
-  server = getHiddenServerShell(ip, port, user, pass)
-  if not server then return
+  rootPass = null
 
   // Check for saved root password to escalate shell
-  rootPass = null
   rootPassFile = host.host_computer.File(""" + HOST_STORAGE_DIR + "/" + HOST_PASSWD_NAME + """)
   if rootPassFile and rootPassFile.content.trim.len then
     rootShell = get_shell(""root"", rootPassFile.content.trim)
@@ -722,62 +719,55 @@ runRat = function(ip, port, user, pass)
     end if
   end if
 
-  // Tell C&C this IP is connected, and update current date of activity and root pass if available
-  logFile = server.host_computer.File(""" + SERVER_STORAGE_DIR + "/" + SERVER_LOG_NAME + """)
-  if not logFile then
-    server.host_computer.touch(""" + SERVER_STORAGE_DIR + """, """ + SERVER_LOG_NAME + """)
-    logFile = server.host_computer.File(""" + SERVER_STORAGE_DIR + "/" + SERVER_LOG_NAME + """)
-  end if
+  // Connect to command and control server
+  server = getHiddenServerShell(host, ip, port, user, pass)
+  if not server then return //TODO: Destroy all bots if server gets taken down???
 
-  if logFile then
-    userIp = get_router.public_ip
-    lines = logFile.content.split(""\n"")
-    updated = false
-    i = 0
-    while i < lines.len
-      line = lines[i]
-      if line.indexOf(userIp) != null then
-        // Update entry
-        // DATE IP USER PASS
-        parts = line.split(""::"")
-        parts[0] = current_date // Update last active date
+	userIp = get_router.public_ip
+	command = null
+	restoreRootPassFile = false
 
-        if rootPass and parts[2] != ""root"" then
-          parts[2] = ""root""
-          parts[3] = rootPass
-				else if not rootPass and parts[2] == ""root"" then
-					// Get root pass from server log if deleted on user machine
-					rootPass = parts[3]
+  botFile = server.host_computer.File(""" + SERVER_STORAGE_DIR + "/" + SERVER_BOTS_DIR_NAME + "/" + """ + userIp)
+	
+  if botFile then
+    lines = botFile.content.split(""\n"")
+		dateAndRootPass = lines[0].split(""::"")
+		newFirstLine = current_date
 
-					// Replace hidden file with root pass
-					host.host_computer.touch(""" + HOST_STORAGE_DIR + """, """ + HOST_PASSWD_NAME + """)
-					rootPassFile = host.host_computer.File(""" + HOST_STORAGE_DIR + "/" + HOST_PASSWD_NAME + """)
-					if rootPassFile and not rootPassFile.content.trim.len then
-						rootPassFile.set_content(rootPass)
-					end if
-        end if
+		// Get new date and root pass
+		if rootPass then
+			newFirstLine = newFirstLine + ""::"" + rootPass
+		else if dateAndRootPass.len > 1 then
+			newFirstLine = newFirstLine + ""::"" + dateAndRootPass[1]
+			// Correct root pass was not found on host, but one is on server. Restore the file
+			// If server has the wrong one, it will soon get overwritten on next sudo -s
+			restoreRootPassFile = true
+		end if
+    
+		// Get new command if available
+		if lines.len > 1 then
+			command = lines[1:].join(""\n"")
+		end if
 
-        line = parts.join(""::"")
-        lines[i] = line
-        updated = true
-        break
-      end if
-      i = i + 1
-    end while
+		// Update file with new data and any existing command cleared
+		botFile.set_content(newFirstLine)
+	else
+		// No bot file, create new entry with any known data
+		server.host_computer.touch(""" + SERVER_STORAGE_DIR + "/" + SERVER_BOTS_DIR_NAME + """, userIp)
+    botFile = server.host_computer.File(""" + SERVER_STORAGE_DIR + "/" + SERVER_BOTS_DIR_NAME + "/" + """ + userIp)
+		newEntry = [current_date]
+		if rootPass then newEntry = [current_date, rootPass]
+		botFile.set_content(newEntry.join(""::""))
+	end if
 
-    if updated then
-      logFile.set_content(lines.join(""\n""))
-    else
-      // Append
-      entry = [current_date, userIp, ""user"", ""unknown""]
-      if rootPass then entry = [current_date, userIp, ""root"", rootPass]
-      logFile.set_content(logFile.content + ""\n"" + entry.join(""::""))
-    end if
-  end if
+	if restoreRootPassFile then
+		// Replace hidden file with root pass
+		host.host_computer.touch(""" + HOST_STORAGE_DIR + """, """ + HOST_PASSWD_NAME + """)
+		rootPassFile = host.host_computer.File(""" + HOST_STORAGE_DIR + "/" + HOST_PASSWD_NAME + """)
+		if rootPassFile then rootPassFile.set_content(rootPass)
+	end if
 
-  // Check for commands
-  cmdFile = server.host_computer.File(""" + SERVER_STORAGE_DIR + "/" + SERVER_CMD_NAME + """)
-  if not cmdFile or not cmdFile.content.trim.len then return
+	if not command then return
 
   // Build and run binary to do the RCE
   host.host_computer.touch(""" + HOST_STORAGE_DIR + """, """ + HOST_BUILD_NAME + """)
@@ -789,9 +779,9 @@ runRat = function(ip, port, user, pass)
 	if rootPass then shellInjectionStr = shellInjectionStr + ""(""""root"""","""""" + rootPass + """""")""
 
 	// Also inject SERVER reverse shell to C&C server for sending data back
-	shellInjectionStr = shellInjectionStr + ""\n"" + """ + getHiddenServerShellCode.replace("""", """""") + """ + ""\nSERVER = getHiddenServerShell(""""" + SERVER_IP + """"", " + SERVER_PORT + ", """"" + SERVER_USER + """"", """"" + SERVER_PASS + """"")""
+	shellInjectionStr = shellInjectionStr + ""\n"" + """ + getHiddenServerShellCode.replace("""", """""") + """ + ""\nSERVER = getHiddenServerShell(HOST, """"" + SERVER_IP + """"", " + SERVER_PORT + ", """"" + SERVER_USER + """"", """"" + SERVER_PASS + """"")""
 
-  ratFile.set_content(shellInjectionStr + ""\n"" + cmdFile.content)
+  ratFile.set_content(shellInjectionStr + ""\n"" + command)
   host.build(ratFile.path, parent_path(ratFile.path))
   ratFile.set_content("""")
   host.launch(ratFile.path.remove("".src""))
