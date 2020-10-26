@@ -1,12 +1,12 @@
 ROOT_DIR = "/root"
+BOTS_DIR = "bots"
 
 getBots = function()
-  ipsPath = ROOT_DIR + "/bots"
+  ipsPath = ROOT_DIR + "/" + BOTS_DIR
   bots = []
 
-  get_shell.host_computer.create_folder(parent_path(ipsPath), ipsPath.split("/")[-1])
   ipsDir = get_shell.host_computer.File(ipsPath)
-  if not ipsDir then exit("Could not find " + ipsPath + ", try running again...")
+  if not ipsDir then exit("Could not find " + ipsPath)
 
   for file in ipsDir.get_files
     lines = file.content.split("\n")
@@ -61,6 +61,18 @@ commandBots = function(bots, commandStr)
   end for
 end function
 
+lockdownFile = function(file)
+  file.set_owner("root")
+  file.chmod("u-wrx")
+  file.chmod("g-wrx")
+  file.chmod("o-wrx")
+end function
+
+
+if active_user != "root" then exit("Root only")
+// Make this program root only
+thisProgram = get_shell.host_computer.File(program_path)
+lockdownFile(thisProgram)
 
 while 1
   bots = getBots
@@ -76,12 +88,17 @@ while 1
     print("HOST and SERVER shells are injected as variables for use")
     commandPath = user_input("Enter path to command file once written >")
     commandFile = get_shell.host_computer.File(commandPath)
-    if commandFile and commandFile.len then
-      botId = user_input("Bot ID or blank for all >").trim
-      if botId.len and typeof(botId.to_int) == "number" and bots.hasIndex(botId.to_int - 1) then
-        commandBot(bots[botId.to_int - 1], commandFile.content)
+    if commandFile then
+      lockdownFile(commandFile)
+      if commandFile.content.len then
+        botId = user_input("Bot ID or blank for all >").trim
+        if botId.len and typeof(botId.to_int) == "number" and bots.hasIndex(botId.to_int - 1) then
+          commandBot(bots[botId.to_int - 1], commandFile.content)
+        else
+          commandBots(bots, commandFile.content)
+        end if
       else
-        commandBots(bots, commandFile.content)
+        print("File is empty")
       end if
     else
       print("Could not load file")
