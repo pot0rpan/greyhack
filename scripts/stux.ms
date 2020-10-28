@@ -746,6 +746,7 @@ findMachines = function(numOrPath)
   types["hackshop"] = { "path": "/Public/htdocs/downloads/AdminMonitor.exe", "found": [] }
   types["bank"] = { "path": "/Public/htdocs/website.html", "content": "RegisterBank", "found": [] }
   types["mail"] = { "path": "/Public/htdocs/website.html", "content": "RegisterMail", "found": [] }
+  types["rental"] = { "found": [] }
 
   ips = []
   if typeof(numOrPath) == "number" then
@@ -768,6 +769,19 @@ findMachines = function(numOrPath)
   i = 0
   for ip in ips
     print(_white("[" + (i + 1) + "/" + ips.len + "] Targeting " + _bold(ip)))
+
+    // If only port 22 open, most likely a rental server, continue to next IP
+    openPorts = []
+    router = get_router(ip)
+    if not router then continue
+    for port in router.used_ports
+      if port.get_lan_ip != router.local_ip then openPorts.push(port.port_number)
+    end for
+    if openPorts.len == 1 and openPorts[0] == 22 then
+      types.rental.push(ip)
+      continue
+    end if
+
     objs = hack(ip, 80, null, null)
 
     _sessions[ip] = objs
@@ -790,6 +804,7 @@ findMachines = function(numOrPath)
       // If a type matches, break and continue to next ip
       foundMachine = false
       for type in types.indexes
+        if type == "rental" then continue // Skip rental check, already done
         if foundMachine or types[type].found.indexOf(ip) != null then break
         file = getSpecificFile(rootDir, types[type].path)
         if not file then continue
