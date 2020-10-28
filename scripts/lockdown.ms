@@ -1,4 +1,4 @@
-color = { "SUCCESS": "#44FF88", "ERROR": "#FF4488", "INFO": "#4488FF" }
+color = { "INFO": "#4488FF", "ERROR": "#FF4488" }
 color.apply = function(hex, text)
   if hex[0] != "#" then hex = "#" + hex
 	if hex.len != 7 and hex.len != 9 then return text
@@ -125,7 +125,7 @@ cleanup = function()
     end if
   end for
 
-  // Move /usr/bin to /bin, and delete /usr/bin
+  // Move /usr/bin to /bin, and delete /usr
   if comp.File("/usr/bin") then
     for file in comp.File("/usr/bin").get_files
       file.move("/bin", file.name)
@@ -141,7 +141,7 @@ cleanup = function()
 
   s = ""
   if count != 1 then s = "s"
-  print(color.apply(color.SUCCESS, "[Cleanup]") + " Found and deleted " + count + " potentially dangerous file" + s)
+  print(color.apply(color.INFO, "[Cleanup]") + " Found and deleted " + count + " potentially dangerous file" + s)
 end function
 
 // Remove permissions from all but a few files
@@ -150,20 +150,36 @@ lockdown = function()
 	chmod("g-wrx", "/", true)
 	chmod("o-wrx", "/", true)
 
-  chmod("g+x", "/bin/sudo")
-  chmod("g+x", "/bin/ssh") // allow bounce connections from Map
-  chmod("g+x", "/bin/CodeEditor.exe") // allow Manual view source button
-  chmod("g+x", "/bin/Terminal.exe") // allow for sudo
-  chmod("g+x", "/bin/Manual.exe") // allow Taskbar Help
-  chmod("g+x", "/bin/Settings.exe") // allow Taskbar Preferences
-
   chown("root", "/", true)
   chgrp("root", "/", true)
 
-  print(color.apply(color.SUCCESS, "[Lockdown]") + " Restricted permissions")
+  print(color.apply(color.INFO, "[Lockdown]") + " Restricted permissions")
+
+  if not globals.isServer then
+    print(color.apply(color.INFO, "[Lockdown]") + " Allowing user access for login")
+    chmod("g+x", "/bin/sudo") // allow to get root access on login
+    chmod("g+x", "/bin/ssh") // allow bounce connections from Map
+
+    // These should be in /bin by now after cleanup runs
+    chmod("g+x", "/bin/CodeEditor.exe") // allow Manual view source button
+    chmod("g+x", "/bin/Terminal.exe") // allow to login as root with sudo
+    chmod("g+x", "/bin/Manual.exe") // allow Taskbar Help
+    chmod("g+x", "/bin/Settings.exe") // allow Taskbar Preferences
+  end if
 end function
+
+
+globals.isServer = true
+if active_user != "root" then exit("Must be ran as root")
+if user_bank_number or user_mail_address then globals.isServer = false
 
 cleanup
 lockdown
 print(color.apply(color.INFO, "Lockdown Complete"))
 
+if globals.isServer then
+  print(color.apply(color.ERROR, "Machine fully locked down as rental server"))
+  print(color.apply(color.ERROR, "If this is a user machine, undo changes while still root"))
+else
+  print(color.apply(color.INFO, "Machine locked down as user home computer"))
+end if
