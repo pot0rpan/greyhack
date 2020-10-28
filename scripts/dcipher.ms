@@ -8,28 +8,7 @@ getPassword = function(userPass)
 	return password
 end function
 
-Timer = {}
-Timer.start = function()
-	hrMin = current_date.split(" ")[-1].split(":")
-	min = hrMin[1].to_int + (hrMin[0].to_int * 60)
-	
-	Timer.startTime = min
-end function
-Timer.stop = function()
-	hrMin = current_date.split(" ")[-1].split(":")
-	gameMin = hrMin[1].to_int + (hrMin[0].to_int * 60)
-	
-	elapsedGMin = gameMin - Timer.startTime
-	if elapsedGMin < 1 then elapsedGMin = elapsedGMin + 1440
-	elapsedRSec = elapsedGMin * 4
-	
-	Timer.elapsedSec = elapsedRSec
-	return elapsedRSec
-end function
-
-timer = new Timer
-timer.start()
-
+start = time
 colors = {}
 colors.DANGER = "#ff0000"
 colors.SUCCESS = "#00ff66"
@@ -76,7 +55,7 @@ for line in lines
 	i = i + 1
 end for
 
-print("\nDone, finished in " + timer.stop() + " seconds")
+print("\nDone, finished in " + (start - time) + " seconds")
 printStr = ""
 
 if userPassArr.len < 1 then exit(color(colors.INFO, "No passwords found :("))
