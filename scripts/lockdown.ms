@@ -114,31 +114,34 @@ cleanup = function()
   comp = get_shell.host_computer
   count = 0
 
-  init = comp.File("/lib/init.so")
-  net = comp.File("/lib/net.so")
-  if init.is_binary or net.is_binary then print(color.apply(color.INFO, "[Cleanup]") + " Secured vulnerable libs")
-  if init.is_binary then
-    init.delete
-    comp.touch("/lib", "init.so")
-  end if
-  if net.is_binary then
-    net.delete
-    comp.touch("/lib", "net.so")
+  // Replace init and net with text files
+  replaceLibs = ["/lib/init.so", "/lib/net.so"]
+  for path in replaceLibs
+    file = comp.File(path)
+    if file and file.is_binary then
+      file.delete
+      comp.touch("/lib", path.split("/")[-1])
+      print(color.apply(color.INFO, "[Cleanup]") + " Secured vulnerable lib: " + path)
+    end if
+  end for
+
+  // Move /usr/bin to /bin, and delete /usr/bin
+  if comp.File("/usr/bin") then
+    for file in comp.File("/usr/bin").get_files
+      file.move("/bin", file.name)
+    end for
+    comp.File("/usr").delete
+    print(color.apply(color.INFO, "[Cleanup]") + " Moved /usr/bin to /bin")
   end if
 
   count = count + deleteMatchingFiles(getFiles("Config"), [ "Mail.txt", "Bank.txt" ])
   count = count + deleteMatchingFiles(comp.File("/etc").get_files, "passwd")
   count = count + deleteMatchingFiles(getFiles(".Trash"))
+  count = count + deleteMatchingFiles(comp.File("/var").get_files, "system.log")
 
-  if not globals.background then
-    // This immediately gets replaced with a new log saying log was deleted
-    // Deletes repeatedly if running in background mode
-    count = count + deleteMatchingFiles(comp.File("/var").get_files, "system.log")
-
-    s = ""
-    if count != 1 then s = "s"
-    print(color.apply(color.SUCCESS, "[Cleanup]") + " Found and deleted " + count + " potentially dangerous file" + s)
-  end if
+  s = ""
+  if count != 1 then s = "s"
+  print(color.apply(color.SUCCESS, "[Cleanup]") + " Found and deleted " + count + " potentially dangerous file" + s)
 end function
 
 // Remove permissions from all but a few files
@@ -149,10 +152,10 @@ lockdown = function()
 
   chmod("g+x", "/bin/sudo")
   chmod("g+x", "/bin/ssh") // allow bounce connections from Map
-  chmod("g+x", "/usr/bin/CodeEditor.exe") // allow Manual view source button
-  chmod("g+x", "/usr/bin/Terminal.exe") // allow for sudo
-  chmod("g+x", "/usr/bin/Manual.exe") // allow Taskbar Help
-  chmod("g+x", "/usr/bin/Settings.exe") // allow Taskbar Preferences
+  chmod("g+x", "/bin/CodeEditor.exe") // allow Manual view source button
+  chmod("g+x", "/bin/Terminal.exe") // allow for sudo
+  chmod("g+x", "/bin/Manual.exe") // allow Taskbar Help
+  chmod("g+x", "/bin/Settings.exe") // allow Taskbar Preferences
 
   chown("root", "/", true)
   chgrp("root", "/", true)
@@ -160,37 +163,7 @@ lockdown = function()
   print(color.apply(color.SUCCESS, "[Lockdown]") + " Restricted permissions")
 end function
 
-hasParam = function(targetParam)
-  for param in params
-    if param == targetParam then return true
-  end for
-  return false
-end function
+cleanup
+lockdown
+print(color.apply(color.INFO, "Lockdown Complete"))
 
-
-if (hasParam("-h") or hasParam("--help")) then
-  exit("Usage: <b>lockdown [opt: -w, --watch]</b>")
-end if
-
-globals.background = false
-
-if hasParam("-w") or hasParam("--watch") then
-  globals.background = true
-
-  // Run lockdown once to ensure program doesn't exit
-  // before perms are replaced after removing all of them
-  lockdown
-
-  // Delete log file once, but not each loop
-  // Deleting it creates a new log so this would delete infinitely
-  deleteMatchingFiles(get_shell.host_computer.File("/var").get_files, "system.log")
-  print("Watching files...")
-
-  while true
-    cleanup
-  end while
-else
-  cleanup
-  lockdown
-  print(color.apply(color.INFO, "Lockdown Complete"))
-end if
