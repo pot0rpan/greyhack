@@ -338,12 +338,12 @@ scanLib = function(metaLib)
     for vuln in results
       out.push(vuln.mem + "::" + vuln.val)
     end for
-    vulnsFile.set_content(out.join("\n"))
-  end if
 
-  vulnsFile.chmod("u-wrx")
-  vulnsFile.chmod("g-wrx")
-  vulnsFile.chmod("o-wrx")
+    vulnsFile.set_content(out.join("\n"))
+    vulnsFile.chmod("u-wrx")
+    vulnsFile.chmod("g-wrx")
+    vulnsFile.chmod("o-wrx")
+  end if
 
   return results
 end function
@@ -1205,6 +1205,8 @@ handleFileCommands = function(file, comm, args = "")
     nukeMachine(file)
   else if comm == "chmod" then
     chmod(file, args)
+  else if comm == "rename" then
+    renameFile(file, args)
   else
     handled = false
   end if
@@ -1225,6 +1227,10 @@ handleComputerCommands = function(comp, comm, args = "")
     mkdir(comp, args)
   else if comm == "userdel" then
     deleteUser(comp, args)
+  else if comm == "useradd" then
+    addUser(comp, args)
+  else if comm == "groups" then
+    printGroups(comp, args)
   else
     handled = false
   end if
@@ -1451,6 +1457,23 @@ chmod = function(rootDir, args)
   end if
 end function
 
+renameFile = function(rootDir, args)
+  split = args.split(" ")
+  if split.len != 2 then return error("Usage: " + _bold("rename [file] [new name]"))
+  foundFile = getSpecificFile(rootDir, split[0])
+
+  if foundFile then
+    err = foundFile.rename(split[1])
+    if err.len then
+      error(err)
+    else
+      print(_white("Renamed file"))
+    end if
+  else
+    error("File not found")
+  end if
+end function
+
 // Computer commands
 //-----------------------------------------
 changePassword = function(comp, args)
@@ -1519,6 +1542,27 @@ deleteUser = function(comp, user)
   end if
 end function
 
+addUser = function(comp, args)
+  split = args.split(" ")
+  if split.len != 2 then return error("Usage: " + _bold("useradd [user] [pass]"))
+  res = comp.create_user(split[0], split[1])
+  if res == 1 then
+    print(_white("Created user " + _bold(split[0])))
+  else if typeof(res) == "string" then
+    error(res)
+  else
+    error("Could not create user")
+  end if
+end function
+
+printGroups = function(comp, user)
+  groups = comp.groups(user).split("\n")
+  if groups.len > 1 then groups = groups[:-1]
+  groupStr = groups.join(", ")
+  hr = createHr(groupStr.len)
+  print(hr + _white(groupStr) + hr)
+end function
+
 // Shell commands
 //-----------------------------------------
 run = function(shell, args)
@@ -1580,10 +1624,6 @@ pivot = function(shell)
   print(_white("Uploaded " + count + " files to " + targetDir))
 end function
 
-sudo = function(shell)
-
-end function
-
 // Malicious commands
 //-----------------------------------------
 nukeMachine = function(file)
@@ -1617,7 +1657,7 @@ UNIVERSAL_COMMANDS.push({ "title": "ifconfig", "desc": "See local connection inf
 UNIVERSAL_COMMANDS.push({ "title": "history", "desc": "Print command history" })
 
 MAIN_COMMANDS = []
-MAIN_COMMANDS.push({ "title": "info", "desc": "Print header and metaxploit version" })
+MAIN_COMMANDS.push({ "title": "banner", "desc": "Print header and metaxploit version" })
 MAIN_COMMANDS.push({ "title": "[target ip or url]", "desc": "Start hacking the specified target" })
 MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" })
 MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
@@ -1644,9 +1684,10 @@ FILE_COMMANDS = []
 FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Print contents of a file" })
 FILE_COMMANDS.push({ "title": "find [query?]", "desc": "Show all files, or files matching query" })
 FILE_COMMANDS.push({ "title": "ls [path]", "desc": "Show files in a directory (recursive)" })
-FILE_COMMANDS.push({ "title": "delete [file]", "desc": "Delete a file" })
 FILE_COMMANDS.push({ "title": "edit [file]", "desc": "Append or overwrite a file" })
 FILE_COMMANDS.push({ "title": "copy [remote file] [host file]", "desc": "Copy text file contents to local file (append)" })
+FILE_COMMANDS.push({ "title": "rename [file] [new name]", "desc": "Rename a file" })
+FILE_COMMANDS.push({ "title": "delete [file]", "desc": "Delete a file" })
 FILE_COMMANDS.push({ "title": "dump", "desc": "Copy credential files to host" })
 FILE_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on the machine (root only)" })
 FILE_COMMANDS.push({ "title": "chmod [perms] [file]", "desc": "Modify file permissions" })
@@ -1657,7 +1698,9 @@ COMP_COMMANDS.push({ "title": "ps", "desc": "Show running processes" })
 COMP_COMMANDS.push({ "title": "kill [pid]", "desc": "Kill a process" })
 COMP_COMMANDS.push({ "title": "touch [path] [filename]", "desc": "Create a text file" })
 COMP_COMMANDS.push({ "title": "mkdir [path/to/dir]", "desc": "Create a new directory" })
+COMP_COMMANDS.push({ "title": "useradd [user] [pass]", "desc": "Create a user (root only)" })
 COMP_COMMANDS.push({ "title": "userdel [user]", "desc": "Delete a user (root only)" })
+COMP_COMMANDS.push({ "title": "groups [user]", "desc": "Check what groups a user is in" })
 
 SHELL_COMMANDS = []
 SHELL_COMMANDS.push({ "title": "run [file] [args?]", "desc": "Run a program on the machine" })
