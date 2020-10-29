@@ -1,7 +1,7 @@
 // Util functions
 //-----------------------------------------
 loadLibrary = function(libFileName)
-	paths = [get_shell.host_computer.current_path,"/lib","/home/guest"]
+	paths = [HOST_SHELL.host_computer.current_path,"/lib","/home/guest"]
 	for p in paths
 		lib = include_lib(p + "/" + libFileName)
 		if lib then return lib
@@ -13,7 +13,7 @@ end function
 getMetaVersion = function()
   if not globals.meta then globals.meta = loadLibrary("metaxploit.so")
   if not meta then return null
-  paths = [get_shell.host_computer.current_path, "/lib"]
+  paths = [HOST_SHELL.host_computer.current_path, "/lib"]
   path = null
 	for p in paths
     _p = p + "/" + "metaxploit.so"
@@ -251,12 +251,12 @@ removeDuplicateStrs = function(strs)
 end function
 
 selfDestruct = function()
-  _self = get_shell.host_computer.File(program_path)
+  _self = HOST_SHELL.host_computer.File(program_path)
   if not _self or not _self.has_permission("w") then return
   _self.delete
   userTrashPath = "/" + active_user + "/.Trash/"
   if active_user != "root" then userTrashPath = "/home" + userTrashPath
-  trashFile = get_shell.host_computer.File(userTrashPath + program_path.split("/")[-1])
+  trashFile = HOST_SHELL.host_computer.File(userTrashPath + program_path.split("/")[-1])
   if trashFile then trashFile.delete
   exit
 end function
@@ -328,10 +328,10 @@ scanLib = function(metaLib)
   // Save vulns to file if param supplied
   if meta and isAParam("-s") or isAParam("--save") then
     metaVersion = getMetaVersion
-    get_shell.host_computer.create_folder("/root", "stuxvulns")
-    get_shell.host_computer.create_folder("/root/stuxvulns", metaVersion)
-    get_shell.host_computer.touch("/root/stuxvulns/" + metaVersion, key)
-    vulnsFile = get_shell.host_computer.File("/root/stuxvulns/" + metaVersion + "/" + key)
+    HOST_SHELL.host_computer.create_folder("/root", "stuxvulns")
+    HOST_SHELL.host_computer.create_folder("/root/stuxvulns", metaVersion)
+    HOST_SHELL.host_computer.touch("/root/stuxvulns/" + metaVersion, key)
+    vulnsFile = HOST_SHELL.host_computer.File("/root/stuxvulns/" + metaVersion + "/" + key)
     if not vulnsFile then return results
 
     out = []
@@ -340,6 +340,10 @@ scanLib = function(metaLib)
     end for
     vulnsFile.set_content(out.join("\n"))
   end if
+
+  vulnsFile.chmod("u-wrx")
+  vulnsFile.chmod("g-wrx")
+  vulnsFile.chmod("o-wrx")
 
   return results
 end function
@@ -351,7 +355,7 @@ loadVulns = function(metaLib)
   if meta and isAParam("-s") or isAParam("--save") then
     metaVersion = getMetaVersion
     if not metaVersion then return null
-    vulnsFile = get_shell.host_computer.File("/root/stuxvulns/" + metaVersion + "/" + key)
+    vulnsFile = HOST_SHELL.host_computer.File("/root/stuxvulns/" + metaVersion + "/" + key)
     if not vulnsFile or not vulnsFile.content.len then return null
     vulns = []
     for line in vulnsFile.content.split("\n")
@@ -373,6 +377,28 @@ resolveIp = function(_ip)
   if not is_valid_ip(ip) then ip = nslookup("www." + _ip)
   if not is_valid_ip(ip) then return null
   return ip
+end function
+
+moveLogFile = function()
+  if active_user != "root" then return
+	comp = HOST_SHELL.host_computer
+	log = comp.File("/var/system.log")
+	if not log then
+		// Create and delete a file so log file is created if it does not yet exist
+		comp.touch("/home/guest/Desktop", ".setup")
+		file = comp.File("/home/guest/Desktop/.setup")
+		if file then file.delete
+		log = comp.File("/var/system.log")
+		if not log then return
+	end if
+	log.move("/var", "system.log.bak")
+end function
+
+returnLogFile = function()
+  if active_user != "root" then return
+	comp = HOST_SHELL.host_computer
+	bak = comp.File("/var/system.log.bak")
+	if bak then	bak.move("/var", "system.log")
 end function
 
 // General functions
@@ -554,6 +580,8 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     vulns = scanLib(metaLib)
   end if
 
+  moveLogFile
+
   for vuln in vulns
     // Try all options until one works
     numLoops = 1 // 1-2
@@ -603,6 +631,8 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
       end if
     end while
   end for
+
+  returnLogFile
 
   return objects
 end function
@@ -703,7 +733,7 @@ loot = function(ip, routerOnly = true)
       filename = key + ".txt"
       savePath = saveDir + "/" + saveDirName + "/" + filename
 
-      comp = get_shell.host_computer
+      comp = HOST_SHELL.host_computer
       if not comp.File(saveDir + "/" + saveDirName) then comp.create_folder(saveDir, saveDirName)
       comp.touch(saveDir + "/" + saveDirName, filename)
       dumpFile = comp.File(savePath)
@@ -756,7 +786,7 @@ findMachines = function(numOrPath)
     end for
   else
     // IP list file
-    file = get_shell.host_computer.File(numOrPath)
+    file = HOST_SHELL.host_computer.File(numOrPath)
     if not file or not file.has_permission("r") then
       error("Could not load file")
       return {}
@@ -843,7 +873,7 @@ findMachines = function(numOrPath)
       filename = type + "IPs.txt"
       savePath = saveDir + "/" + saveDirName + "/" + filename
 
-      comp = get_shell.host_computer
+      comp = HOST_SHELL.host_computer
       if not comp.File(saveDir + "/" + saveDirName) then comp.create_folder(saveDir, saveDirName)
       comp.touch(saveDir + "/" + saveDirName, filename)
       dumpFile = comp.File(savePath)
@@ -1023,9 +1053,9 @@ runLocal = function(objs)
     if comm == "help" then
       printHelpCommands(commands)
     else if handleUniversalCommands(comm, args) then
-    else if handleFileCommands(get_shell.host_computer.File("/"), comm, args) then
-    else if handleComputerCommands(get_shell.host_computer, comm, args) then
-    else if handleShellCommands(get_shell, comm, args) then
+    else if handleFileCommands(HOST_SHELL.host_computer.File("/"), comm, args) then
+    else if handleComputerCommands(HOST_SHELL.host_computer, comm, args) then
+    else if handleShellCommands(HOST_SHELL, comm, args) then
     else if comm == "hack" then
       objects = removeDuplicateObjs(objects + hack())
       printObjects(objects, true)
@@ -1033,6 +1063,15 @@ runLocal = function(objs)
       printObjects(objects, true)
     else if comm == "use" and objects.hasIndex(args.to_int - 1) then
       use(objects[args.to_int - 1])
+    else if comm == "sudo" and args.split(" ").len == 2 then
+      userPass = args.split(" ")
+      newShell = get_shell(userPass[0], userPass[1])
+      if newShell then
+        print(_white("Logged in as " + userPass[0]))
+        HOST_SHELL = newShell
+      else
+        error("Incorrect user or password")
+      end if
     end if
 
     command = user_input(userInputStr("Local"))
@@ -1207,9 +1246,9 @@ end function
 handleRemoteShellCommands = function(shell, comm, args = "")
   handled = true
   if comm == "upload" then
-    scp(get_shell, shell, args)
+    scp(HOST_SHELL, shell, args)
   else if comm == "download" and args.len then
-    scp(shell, get_shell, args)
+    scp(shell, HOST_SHELL, args)
   else if comm == "pivot" then
     pivot(shell)
   else if comm == "nuke" then
@@ -1332,7 +1371,7 @@ copyFile = function(rootDir, args)
 
   if foundFile then
     if foundFile.has_permission("r") then
-      comp = get_shell.host_computer
+      comp = HOST_SHELL.host_computer
 
       comp.touch(hostPath.split("/")[:-1].join("/"), hostPath.split("/")[-1])
       hostFile = comp.File(hostPath)
@@ -1378,7 +1417,7 @@ dump = function(rootDir, saveToFile = false)
     if active_user != "root" then saveDir = "/home" + saveDir
     savePath = saveDir + filename
 
-    comp = get_shell.host_computer
+    comp = HOST_SHELL.host_computer
     comp.touch(saveDir, filename)
     dumpFile = comp.File(savePath)
     if not file then return error("Could not load file at " + _bold(savePath))
@@ -1524,13 +1563,13 @@ pivot = function(shell)
   count = 0
   for path in paths
     // Make usable as guest on target
-    fromFile = get_shell.host_computer.File(path)
+    fromFile = HOST_SHELL.host_computer.File(path)
     origPerms = "---"
     if fromFile then
       origPerms = fromFile.permissions[-3:] // "r-x"
       fromFile.chmod("o+wrx")
     end if
-    count = count + scp(get_shell, shell, [path,targetDir].join(" "))
+    count = count + scp(HOST_SHELL, shell, [path,targetDir].join(" "))
 
     // Restore perms
     fromFile.chmod("o-wrx")
@@ -1539,6 +1578,10 @@ pivot = function(shell)
   end for
 
   print(_white("Uploaded " + count + " files to " + targetDir))
+end function
+
+sudo = function(shell)
+
 end function
 
 // Malicious commands
@@ -1564,6 +1607,7 @@ HISTORY = []
 SESSIONS = {}
 VULNS = {}
 LAST_SESSION = null
+HOST_SHELL = get_shell
 
 UNIVERSAL_COMMANDS = []
 UNIVERSAL_COMMANDS.push({ "title": "clear", "desc": "Clear the terminal" })
@@ -1594,6 +1638,7 @@ LOCAL_COMMANDS = []
 LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabilities" })
 LOCAL_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
+LOCAL_COMMANDS.push({ "title": "sudo [user] [pass]", "desc": "Escalate local shell" })
 
 FILE_COMMANDS = []
 FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Print contents of a file" })
