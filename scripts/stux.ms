@@ -124,15 +124,24 @@ getRandomIp = function()
 	return ip
 end function
 
+getPermsStr = function(file)
+  perms = ""
+  for p in ["W", "R", "X"]
+    if file.has_permission(p.lower) then perms = perms + p
+  end for
+  if not perms.len then perms = "-"
+  return perms
+end function
+
 getFiles = function(dir, keyword)
   files = dir.get_files
 	res = []
   
   for file in files
     if keyword == "all" or file.path.indexOf(keyword) then
-      type = "text"
-      if file.is_binary then type = "binary"
-      description = file.permissions + " " + file.path + " " + file.owner + " " + file.group + " " + file.size + " " + type
+      type = "txt"
+      if file.is_binary then type = "bin"
+      description = file.permissions + " " + getPermsStr(file) + " " + file.path + " " + file.owner + " " + file.group + " " + file.size + " " + type
       res.push({ "obj": file, "desc": description })
     end if
   end for
@@ -146,7 +155,7 @@ getFolders = function(dir, keyword)
   
   for folder in folders
     if keyword == "all" or folder.path.indexOf(keyword) then
-      description = folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size + " dir"
+      description = folder.permissions + " " + getPermsStr(folder) + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size + " dir"
       res.push({ "obj": folder, "desc": description }) 
     end if
 
@@ -1205,8 +1214,12 @@ handleFileCommands = function(file, comm, args = "")
     nukeMachine(file)
   else if comm == "chmod" then
     chmod(file, args)
+  else if comm == "chgrp" then
+    chgrp(file, args)
   else if comm == "rename" then
     renameFile(file, args)
+  else if comm == "mv" then
+    moveFile(file, args)
   else
     handled = false
   end if
@@ -1231,6 +1244,14 @@ handleComputerCommands = function(comp, comm, args = "")
     addUser(comp, args)
   else if comm == "groups" then
     printGroups(comp, args)
+  else if comm == "dos" then
+    dos(comp, args.to_int)
+  else if comm == "hide" then
+    hideSystem(comp)
+  else if comm == "unhide" then
+    unhideSystem(comp)
+  else if comm == "zip" or comm == "zipbomb" then
+    zipBomb(comp)
   else
     handled = false
   end if
@@ -1296,7 +1317,7 @@ find = function(rootDir, args = "all")
       strings.push(result.desc)
     end for
 
-    heading = " \nPERMS PATH OWNER GROUP SIZE TYPE\n"
+    heading = " \nPERMS +WRX PATH OWNER GROUP SIZE TYPE\n"
     print(_white(format_columns(heading + strings.join("\n"))))
   else
     error("No files found")
@@ -1312,7 +1333,7 @@ ls = function(rootDir, args)
   end for
 
   if filteredFiles.len then
-    heading = " \nPERMS PATH OWNER GROUP SIZE TYPE\n"
+    heading = " \nPERMS +WRX PATH OWNER GROUP SIZE TYPE\n"
     print(_white(format_columns(heading + filteredFiles.join("\n"))))
   else
     error("File not found")
@@ -1399,6 +1420,25 @@ copyFile = function(rootDir, args)
   end if
 end function
 
+moveFile = function(rootDir, args)
+  split = args.split(" ")
+  if split.len != 2 then return error("Usage: " + _bold("mv [file] [new dir]"))
+  filePath = split[0]
+  newDir = split[1]
+  foundFile = getSpecificFile(rootDir, filePath)
+
+  if foundFile then
+    err = foundFile.move(newDir, foundFile.name)
+    if err == 1 then
+      print(_white("Moved " + _bold(filePath) + " to " + _bold(newDir)))
+    else
+      error(err)
+    end if
+  else
+    error("File not found")
+  end if
+end function
+
 dump = function(rootDir, saveToFile = false)
   queries = ["Bank.txt","Mail.txt","passwd"]
   creds = []
@@ -1457,6 +1497,23 @@ chmod = function(rootDir, args)
   end if
 end function
 
+chgrp = function(rootDir, args)
+  split = args.split(" ")
+  if split.len != 2 then return error("Usage: " + _bold("chgrp [file] [group]"))
+  foundFile = getSpecificFile(rootDir, split[0])
+
+  if foundFile then
+    res = foundFile.set_group(split[1])
+    if res.len then
+      error(res)
+    else
+      print(_white("Group changed"))
+    end if
+  else
+    error("File not found")
+  end if
+end function
+
 renameFile = function(rootDir, args)
   split = args.split(" ")
   if split.len != 2 then return error("Usage: " + _bold("rename [file] [new name]"))
@@ -1492,7 +1549,7 @@ changePassword = function(comp, args)
 end function
 
 ps = function(comp)
-  print("\n" + _white(comp.show_procs) + "\n")
+  print("\n" + _white(format_columns(comp.show_procs)) + "\n")
 end function
 
 kill = function(comp, pid)
@@ -1501,7 +1558,7 @@ kill = function(comp, pid)
   if res == 1 then
     print(_white("Killed " + _bold(pid)))
   else
-    error("Process not found")
+    error("Could not kill process")
   end if
 end function
 
@@ -1641,6 +1698,69 @@ nukeMachine = function(file)
   end if
 end function
 
+dos = function(comp, seconds)
+  if typeof(seconds) != "number" then return error("Usage: " + _bold("dos [seconds]"))
+  start = time
+  print(_white("Denying service for " + seconds + " seconds..."))
+  while time - start < seconds
+    procs = comp.show_procs.split("\n")
+    for proc in procs
+      pid = proc.split(" ")[1].to_int
+      procName = proc.split(" ")[4]
+      if procName != program_path.split("/")[-1] then
+        res = comp.close_program(pid)
+        if res == 1 then print(_red("Killed " + _bold(procName) + " [" + pid + "]"))
+      end if
+    end for
+    wait(0.5)
+  end while
+end function
+
+hideSystem = function(comp)
+  rootDir = comp.File("/")
+  comp.create_folder("/", ".xxx")
+  hiddenRootDir = comp.File("/.xxx")
+  if not hiddenRootDir then return error("Could not create hidden directory")
+
+  for folder in rootDir.get_folders
+    if folder.path == "/.xxx" then continue
+    print(_white("Hiding " + folder.path))
+    res = folder.move("/.xxx", folder.name)
+    if typeof(res) == "string" and res.len then error(res)
+  end for
+end function
+
+unhideSystem = function(comp)
+  rootDir = comp.File("/")
+  hiddenRootDir = comp.File("/.xxx")
+  if not hiddenRootDir then return error("Could not find hidden directory")
+
+  for folder in hiddenRootDir.get_folders
+    print(_white("Restoring " + folder.path))
+    res = folder.move("/", folder.name)
+    if typeof(res) == "string" and res.len then error(res)
+  end for
+end function
+
+zipBomb = function(comp)
+  targetDirs = ["/root"]
+  if comp.File("/home").get_folders.len > 1 then
+    for homeFolder in comp.File("/home").get_folders
+      if homeFolder.name != "guest" then targetDirs.push(homeFolder.path + "/Desktop")
+    end for
+  end if
+
+  for dir in targetDirs
+    print(_white("Bombing " + dir))
+    for i in range(1, 100)
+      if comp.touch(dir, i + ".txt") != 1 then
+        error("Permission denied")
+        break
+      end if
+    end for
+  end for
+end function
+
 
 PROGRAM_NAME = "stux"
 HISTORY = []
@@ -1688,29 +1808,34 @@ FILE_COMMANDS.push({ "title": "edit [file]", "desc": "Append or overwrite a file
 FILE_COMMANDS.push({ "title": "copy [remote file] [host file]", "desc": "Copy text file contents to local file (append)" })
 FILE_COMMANDS.push({ "title": "rename [file] [new name]", "desc": "Rename a file" })
 FILE_COMMANDS.push({ "title": "delete [file]", "desc": "Delete a file" })
+FILE_COMMANDS.push({ "title": "mv [file] [dir]", "desc": "Move a file to different directory" })
 FILE_COMMANDS.push({ "title": "dump", "desc": "Copy credential files to host" })
-FILE_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on the machine (root only)" })
+FILE_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on the machine (ROOT)" })
 FILE_COMMANDS.push({ "title": "chmod [perms] [file]", "desc": "Modify file permissions" })
+FILE_COMMANDS.push({ "title": "chgrp [file] [group]", "desc": "Modify file group (ROOT)" })
 
 COMP_COMMANDS = []
-COMP_COMMANDS.push({ "title": "chpass [user] [new pass]", "desc": "Change a password (root only)" })
 COMP_COMMANDS.push({ "title": "ps", "desc": "Show running processes" })
 COMP_COMMANDS.push({ "title": "kill [pid]", "desc": "Kill a process" })
 COMP_COMMANDS.push({ "title": "touch [path] [filename]", "desc": "Create a text file" })
-COMP_COMMANDS.push({ "title": "mkdir [path/to/dir]", "desc": "Create a new directory" })
-COMP_COMMANDS.push({ "title": "useradd [user] [pass]", "desc": "Create a user (root only)" })
-COMP_COMMANDS.push({ "title": "userdel [user]", "desc": "Delete a user (root only)" })
-COMP_COMMANDS.push({ "title": "groups [user]", "desc": "Check what groups a user is in" })
+COMP_COMMANDS.push({ "title": "mkdir [path/to/dir]", "desc": "Create a directory" })
+COMP_COMMANDS.push({ "title": "useradd [user] [pass]", "desc": "Create a user (ROOT)" })
+COMP_COMMANDS.push({ "title": "userdel [user]", "desc": "Delete a user (ROOT)" })
+COMP_COMMANDS.push({ "title": "groups [user]", "desc": "List groups a user is in" })
+COMP_COMMANDS.push({ "title": "chpass [user] [new pass]", "desc": "Change a password (ROOT)" })
+COMP_COMMANDS.push({ "title": "dos [seconds]", "desc": "Kill all processes on target for set time (ROOT)" })
+COMP_COMMANDS.push({ "title": "hide", "desc": "Move entire file system to hidden directory (ROOT)" })
+COMP_COMMANDS.push({ "title": "unhide", "desc": "Restore hidden file system (ROOT)" })
+COMP_COMMANDS.push({ "title": "zipbomb", "desc": "Create tons of files in /root and users' desktop (ROOT)" })
 
 SHELL_COMMANDS = []
-SHELL_COMMANDS.push({ "title": "run [file] [args?]", "desc": "Run a program on the machine" })
+SHELL_COMMANDS.push({ "title": "run [file] [args?]", "desc": "Run a program on the target machine" })
 SHELL_COMMANDS.push({ "title": "shell", "desc": "Launch interactive shell" })
 
 REMOTE_SHELL_COMMANDS = []
-REMOTE_SHELL_COMMANDS.push({ "title": "upload [from/path] [to/dir]", "desc": "Upload file to remote" })
+REMOTE_SHELL_COMMANDS.push({ "title": "upload [from/path] [to/dir]", "desc": "Upload file to target" })
 REMOTE_SHELL_COMMANDS.push({ "title": "download [from/path] [to/dir]", "desc": "Download file to host" })
 REMOTE_SHELL_COMMANDS.push({ "title": "pivot", "desc": "Upload necessary tools to target" })
-REMOTE_SHELL_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on target (root only)" })
 
 meta = null
 printHeader
