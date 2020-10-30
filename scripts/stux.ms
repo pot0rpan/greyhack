@@ -904,6 +904,62 @@ findMachines = function(numOrPath)
   return _sessions
 end function
 
+spy = function(comp, seconds)
+  if typeof(seconds) != "number" then return error("Usage: " + _bold("spy [seconds]"))
+
+  printChanges = function(last, curr)
+    getString = function(strOrFile)
+      if typeof(strOrFile) == "string" then return "PROC: " + strOrFile
+      return "FILE: " + strOrFile.obj.path
+    end function
+
+    for c in curr
+      match = false
+      for l in last
+        cStr = getString(c)
+        lStr = getString(l)
+        if cStr == lStr then
+          match = true
+          break
+        end if
+      end for
+      if not match then print(_blue("[+] " + cStr))
+    end for
+    
+    for l in last
+      match = false
+      for c in curr
+        cStr = getString(c)
+        lStr = getString(l)
+        if cStr == lStr then
+          match = true
+          break
+        end if
+      end for
+      if not match then print(_red("[-] " + lStr))
+    end for
+  end function
+
+  while 1
+    print(_white("Spying for " + seconds + " seconds..."))
+    lastProcs = comp.show_procs.split("\n")
+    lastFiles = dirSearch(comp.File("/"))
+    start = time
+
+    while time - start < seconds
+      procs = comp.show_procs.split("\n")
+      files = dirSearch(comp.File("/"))
+      printChanges(lastProcs, procs)
+      printChanges(lastFiles, files)
+      lastProcs = procs
+      lastFiles = files
+      wait(0.5)
+    end while
+
+    if user_input(_white("Hit enter to spy again")) != "" then break
+  end while
+end function
+
 // Loops and handlers
 //-----------------------------------------
 runMain = function(command)
@@ -1252,6 +1308,8 @@ handleComputerCommands = function(comp, comm, args = "")
     unhideSystem(comp)
   else if comm == "zip" or comm == "zipbomb" then
     zipBomb(comp)
+  else if comm == "spy" then
+    spy(comp, args.to_int)
   else
     handled = false
   end if
@@ -1827,6 +1885,7 @@ COMP_COMMANDS.push({ "title": "dos [seconds]", "desc": "Kill all processes on ta
 COMP_COMMANDS.push({ "title": "hide", "desc": "Move entire file system to hidden directory (ROOT)" })
 COMP_COMMANDS.push({ "title": "unhide", "desc": "Restore hidden file system (ROOT)" })
 COMP_COMMANDS.push({ "title": "zipbomb", "desc": "Create tons of files in /root and users' desktop (ROOT)" })
+COMP_COMMANDS.push({ "title": "spy [seconds]", "desc": "Show player actions in real time" })
 
 SHELL_COMMANDS = []
 SHELL_COMMANDS.push({ "title": "run [file] [args?]", "desc": "Run a program on the target machine" })
