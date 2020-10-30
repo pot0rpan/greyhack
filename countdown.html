@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<title>Anonymous</title>
+<title>Anonymous CountDown</title>
 <style>
   html,
   body {
@@ -20,58 +20,61 @@
   h1 {
     font-size: 8rem;
   }
+  #HackShopTools {
+    color: white;
+    background: black;
+    border: none;
+    font-size: inherit;
+    font-weight: inherit;
+    border-radius: 0;
+    padding: 8px;
+  }
+  #HackShopTools:hover {
+    color: black;
+    background: white;
+  }
 </style>
 
 
 <script>
-  DATE_GMT = "2020-10-24T12:00:00.000Z";
+// Set the date we're counting down to
+var countDownDate = new Date("Nov 1, 2020 15:30:00").getTime();
 
-  updateCount();
-  document.addEventListener('mousemove', function() {
-    updateCount()
-  })
+// Update the count down every 1 second
+var x = setInterval(function() {
 
-  function updateCount() {
-    const countEl = document.getElementById('count');
-    const now = new Date();
-    const then = new Date(DATE_GMT);
-    if (now.getTime() > then.getTime()) return;
+  // Get today's date and time
+  var now = new Date().getTime();
     
-    let seconds = Math.floor((then.getTime() - now.getTime()) / 1000);
-    let minutes = 0;
-    let hours = 0;
-    let days = 0;
+  // Find the distance between now and the count down date
+  var distance = countDownDate - now;
     
-    if (seconds > 59) {
-      minutes = Math.floor(seconds / 60);
-      seconds = Math.floor(seconds % 60);
-      if (minutes > 59) {
-        hours = Math.floor(minutes / 60);
-        minutes = Math.floor(minutes % 60);
-        if (hours > 23) {
-          days = Math.floor(hours / 24);
-          hours = Math.floor(hours % 24);
-        }
-      }
-    }
+  // Time calculations for days, hours, minutes and seconds
+  var days = Math.floor(distance / (1000 * 60 * 60 * 24));
+  var hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+  var minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+  var seconds = Math.floor((distance % (1000 * 60)) / 1000);
     
-    countEl.innerText = format(days) + ':' + format(hours) + ':' + format(minutes) + ':' + format(seconds);
+  // Output the result in an element with id="count"
+  document.getElementById("count").innerHTML = days + "d:" + hours + "h:" + minutes + "m:" + seconds + "s";
+    
+  // If the count down is over, write some text 
+  if (distance < 0) {
+    clearInterval(x);
+    document.getElementById("count").remove();
+    document.getElementById("HackShopTools").style.display = "inline"
   }
-
-  function format(num) {
-    str = num.toString();
-    if (num < 10) {
-      str = "0" + str;
-    }
-    return str;
-  }
+}, 1000);
 </script>
   
 <article>
 <div style="width: 100%; display: table;">
 <div style="display: table-row">
-<div  style="width: 250px; display: table-cell">
-  <p id="count" style="font-size:50px;margin-left:70px;text-align:right;font-family:monospace"></p>
+<div  style="width: 320px; display: table-cell">
+  <p style="width:420px;font-size:50px;margin-left:70px;text-align:right;font-family:monospace">
+  <span id="count"></span>
+  <button style="display:none" type="button" class="btn btn-primary" id="HackShopTools">Expect Us.</button>
+</p>
 </div>
 <div style="display: table-cell;">
 <code><span   style="display:block;line-height:5px;   font-size:   2px;   font-weight:bold;white-space:pre;font-family:   monospace;color:   white;   background:   black;">                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               
