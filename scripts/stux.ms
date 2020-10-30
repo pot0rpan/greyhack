@@ -126,7 +126,7 @@ end function
 
 getPermsStr = function(file)
   perms = ""
-  for p in ["W", "R", "X"]
+  for p in ["R", "W", "X"]
     if file.has_permission(p.lower) then perms = perms + p
   end for
   if not perms.len then perms = "-"
@@ -289,7 +289,7 @@ guessPerms = function(res)
 
   for _file in allFiles
     file = _file.obj
-    if not rootFile and file.owner == "root" and file.permissions[-3] != "r" and file.permissions[-6] != "r" then
+    if not rootFile and file.owner == "root" and file.group == "root" and file.permissions[-3] != "r" and file.permissions[-6] != "r" then
       rootFile = file
     else if not userFile and file.owner != "guest" and file.group != "root" and file.permissions[-3] != "r" then
       userFile = file
@@ -817,12 +817,11 @@ findMachines = function(numOrPath)
       if port.get_lan_ip != router.local_ip then openPorts.push(port.port_number)
     end for
     if openPorts.len == 1 and openPorts[0] == 22 then
-      types.rental.push(ip)
+      types.rental.found.push(ip)
       continue
     end if
 
     objs = hack(ip, 80, null, null)
-
     _sessions[ip] = objs
 
     for obj in objs
@@ -900,7 +899,7 @@ findMachines = function(numOrPath)
     end if
   end for
 
-  if not success then error("No interesting machines found")
+  if not success then print(_red("No interesting machines found"))
   return _sessions
 end function
 
@@ -1375,7 +1374,7 @@ find = function(rootDir, args = "all")
       strings.push(result.desc)
     end for
 
-    heading = " \nPERMS +WRX PATH OWNER GROUP SIZE TYPE\n"
+    heading = " \nPERMS +RWX PATH OWNER GROUP SIZE TYPE\n"
     print(_white(format_columns(heading + strings.join("\n"))))
   else
     error("No files found")
@@ -1391,7 +1390,7 @@ ls = function(rootDir, args)
   end for
 
   if filteredFiles.len then
-    heading = " \nPERMS +WRX PATH OWNER GROUP SIZE TYPE\n"
+    heading = " \nPERMS +RWX PATH OWNER GROUP SIZE TYPE\n"
     print(_white(format_columns(heading + filteredFiles.join("\n"))))
   else
     error("File not found")
@@ -1516,7 +1515,7 @@ dump = function(rootDir, saveToFile = false)
   if not saveToFile then return creds
 
   if creds.len then
-    saveDir = "/" + active_user + "/" + PROGRAM_NAME + "/"
+    saveDir = "/" + active_user + "/" + PROGRAM_NAME + "loot/"
     filename = "dump.txt"
     if active_user != "root" then saveDir = "/home" + saveDir
     savePath = saveDir + filename
