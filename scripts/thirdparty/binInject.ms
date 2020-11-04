@@ -650,7 +650,19 @@ else
 	end if
 end if"
 
-inject = "print(""Anonymous was here."")"
+inject = "
+_print = function(str)
+  wait(1.5)
+  print(str)
+end function
+
+_print(""We are Anonymous"")
+_print(""We are Legion"")
+_print(""We do not Forgive"")
+_print(""We do not Forget"")
+wait(1)
+_print(""Expect us."")
+wait(2)"
 
 lshell = get_shell
 lcomputer = lshell.host_computer
