@@ -609,7 +609,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
         res = metaLib.overflow(vuln.mem, vuln.val, newPass)
         if res == 1 then
           print("\n" + _blue(_bold("CHANGED PASSWORD TO <i>" + newPass + "</i>, SEE ABOVE ^^^")) + "\n")
-          continue
+          break
         end if
       end if
 
@@ -637,6 +637,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
         end if
 
         objects.push(obj)
+        break
       end if
     end while
   end for
@@ -981,9 +982,9 @@ runMain = function(command)
       runRemote(command)
     else if comm == "sessions" or comm == "sess" then
       if args == "clear" then
+        print(_white(SESSIONS.len + " sessions cleared"))
         SESSIONS = {}
         LAST_SESSION = null
-        print(_white("Sessions cleared"))
       else
         lines = ["ID TARGET OBJECTS"]
         i = 0
@@ -1275,6 +1276,8 @@ handleFileCommands = function(file, comm, args = "")
     renameFile(file, args)
   else if comm == "mv" then
     moveFile(file, args)
+  else if comm == "perm" then
+    findPermFiles(file, args)
   else
     handled = false
   end if
@@ -1397,6 +1400,23 @@ ls = function(rootDir, args)
   end if
 end function
 
+findPermFiles = function(rootDir, perm)
+  if ["w","r","x"].indexOf(perm) == null then return error("Usage: " + _bold("perm [w|r|x]"))
+  allFiles = dirSearch(rootDir)
+
+  found = []
+  for result in allFiles
+    if result.obj.has_permission(perm) then found.push(result.desc)
+  end for
+
+  if found.len then
+    heading = " \nPERMS +RWX PATH OWNER GROUP SIZE TYPE\n"
+    print(_white(format_columns(heading + found.join("\n"))))
+  else
+    error("No files found")
+  end if
+end function
+
 deleteFile = function(rootDir, path)
   foundFile = getSpecificFile(rootDir, path)
 
@@ -1515,6 +1535,8 @@ dump = function(rootDir, saveToFile = false)
   if not saveToFile then return creds
 
   if creds.len then
+    hr = createHr(getLongestStr(creds).len)
+    print(hr + _white(creds.join("\n")) + hr)
     saveDir = "/" + active_user + "/" + PROGRAM_NAME + "loot/"
     filename = "dump.txt"
     if active_user != "root" then saveDir = "/home" + saveDir
@@ -1525,7 +1547,6 @@ dump = function(rootDir, saveToFile = false)
     dumpFile = comp.File(savePath)
     if not file then return error("Could not load file at " + _bold(savePath))
 
-    hr = createHr(getLongestStr(creds).len)
     res = dumpFile.set_content(dumpFile.content + hr + creds.join("\n"))
     if res == 1 then
       print(_white("Appended to file at " + _bold(savePath)))
@@ -1860,6 +1881,7 @@ LOCAL_COMMANDS.push({ "title": "sudo [user] [pass]", "desc": "Escalate local she
 FILE_COMMANDS = []
 FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Print contents of a file" })
 FILE_COMMANDS.push({ "title": "find [query?]", "desc": "Show all files, or files matching query" })
+FILE_COMMANDS.push({ "title": "perm [w|r|x]", "desc": "Show files with certain permission" })
 FILE_COMMANDS.push({ "title": "ls [path]", "desc": "Show files in a directory (recursive)" })
 FILE_COMMANDS.push({ "title": "edit [file]", "desc": "Append or overwrite a file" })
 FILE_COMMANDS.push({ "title": "copy [remote file] [host file]", "desc": "Copy text file contents to local file (append)" })
@@ -1867,18 +1889,18 @@ FILE_COMMANDS.push({ "title": "rename [file] [new name]", "desc": "Rename a file
 FILE_COMMANDS.push({ "title": "delete [file]", "desc": "Delete a file" })
 FILE_COMMANDS.push({ "title": "mv [file] [dir]", "desc": "Move a file to different directory" })
 FILE_COMMANDS.push({ "title": "dump", "desc": "Copy credential files to host" })
-FILE_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on the machine (ROOT)" })
 FILE_COMMANDS.push({ "title": "chmod [perms] [file]", "desc": "Modify file permissions" })
 FILE_COMMANDS.push({ "title": "chgrp [file] [group]", "desc": "Modify file group (ROOT)" })
+FILE_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on the machine (ROOT)" })
 
 COMP_COMMANDS = []
 COMP_COMMANDS.push({ "title": "ps", "desc": "Show running processes" })
 COMP_COMMANDS.push({ "title": "kill [pid]", "desc": "Kill a process" })
 COMP_COMMANDS.push({ "title": "touch [path] [filename]", "desc": "Create a text file" })
 COMP_COMMANDS.push({ "title": "mkdir [path/to/dir]", "desc": "Create a directory" })
+COMP_COMMANDS.push({ "title": "groups [user]", "desc": "List groups a user is in" })
 COMP_COMMANDS.push({ "title": "useradd [user] [pass]", "desc": "Create a user (ROOT)" })
 COMP_COMMANDS.push({ "title": "userdel [user]", "desc": "Delete a user (ROOT)" })
-COMP_COMMANDS.push({ "title": "groups [user]", "desc": "List groups a user is in" })
 COMP_COMMANDS.push({ "title": "chpass [user] [new pass]", "desc": "Change a password (ROOT)" })
 COMP_COMMANDS.push({ "title": "dos [seconds]", "desc": "Kill all processes on target for set time (ROOT)" })
 COMP_COMMANDS.push({ "title": "hide", "desc": "Move entire file system to hidden directory (ROOT)" })
