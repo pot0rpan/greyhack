@@ -1,0 +1,285 @@
+PotDB = { "name": 0, "_stringify": 0, "_parse": 0 }
+PotDB.index = "id"
+PotDB.comp = get_shell.host_computer
+
+// Public properties editable by user
+PotDB.ROOT_DIR = "/etc/PotDB"
+PotDB.MAX_FILE_CHARS = 50000 // Set safely under file limit
+
+// Private methods ------------------------------------
+PotDB._cloneObj = function(obj)
+  _obj = {}
+  for key in obj.indexes
+    _obj[key] = obj[key]
+  end for
+  return _obj
+end function
+
+PotDB._updateObj = function(obj, updates)
+  _obj = self._cloneObj(obj)
+  for key in updates.indexes
+    _obj[key] = updates[key]
+  end for
+  return _obj
+end function
+
+PotDB._generateID = function()
+  chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+  timeStr = current_date.remove(" ").replace("-", "").replace(":", "")
+  random = ""
+  for i in range(0, 4)
+    random = random + chars[floor(rnd * chars.len)]
+  end for
+  return timeStr + random
+end function
+
+// Returns index of found obj, or -1
+// Array MUST be sorted by key in query object
+PotDB._binarySearch = function(query, array, from, to)
+  if typeof(from) != "number" then from = 0
+  if typeof(to) != "number" then to = array.len - 1
+  middle = floor((from + to) / 2)
+  if from > to then return -1
+  
+  queryKey = query.indexes[0]
+  queryVal = query[queryKey]
+  obj = array[middle]
+  val = obj[queryKey]
+  
+  if queryVal == val then
+    return middle
+  else if queryVal < val then
+    return self._binarySearch(query, array, from, middle - 1)
+  else
+    return self._binarySearch(query, array, middle + 1, to)
+  end if
+  
+  return -1
+end function
+
+PotDB._checkFullQuery = function(obj, query)
+  match = true
+  for key in query.indexes
+    if obj[key] != query[key] then
+      match = false
+      break
+    end if
+  end for
+  return match
+end function
+
+// Public methods ------------------------------------
+PotDB.init = function(dbName, index)
+  if not dbName then exit("You must provide a database name to <b>init()")
+  if index then self.index = index
+  // Create self.ROOT_DIR
+  self.comp.create_folder(parent_path(self.ROOT_DIR), self.ROOT_DIR.split("/")[-1])
+  rootDir = self.comp.File(self.ROOT_DIR)
+  if not rootDir then exit("Could not create PotDB root at " + self.ROOT_DIR)
+
+  // Create db dir
+  self.comp.create_folder(self.ROOT_DIR, dbName)
+  dbDir = self.comp.File(self.ROOT_DIR + "/" + dbName)
+  if not rootDir then exit("Could not create PotDB dir at " + self.ROOT_DIR + "/" + dbName)
+  self.name = dbName
+
+  return self
+end function
+
+PotDB.insertOne = function(obj)
+  _obj = self._cloneObj(obj)
+  if _obj.hasIndex(self.index) then
+    // Make sure it is not taken
+    query = {}
+    query[self.index] = _obj[self.index]
+    if self.findOne(query) then return null
+  else
+    // Generate ID if not provided
+    _obj[self.index] = self._generateID
+  end if
+
+  dbDir = self.comp.File(self.ROOT_DIR + "/" + self.name)
+  if not dbDir then exit("Could not find db directory")
+
+  dbFiles = dbDir.get_files
+  if not dbFiles.len then
+    self.comp.touch(dbDir.path, "0.db")
+    dbFiles.push(self.comp.File(dbDir.path + "/0.db"))
+  end if
+
+  // Get smallest existing file
+  writeFile = dbFiles[0]
+  highestNum = 0
+  for file in dbFiles
+    if file.content.len < writeFile.content.len then writeFile = file
+    fileNum = file.name.split(".")[0].to_int
+    if fileNum > highestNum then highestNum = fileNum
+  end for
+
+  // Create new one if it is over MAX_FILE_CHARS
+  if writeFile.content.len > self.MAX_FILE_CHARS then
+    nextNum = highestNum + 1
+    self.comp.touch(dbDir.path, nextNum + ".db")
+    writeFile = self.comp.File(dbDir.path + "/" + nextNum + ".db")
+  end if
+
+  // Write to file, sorted as strings (first part of string is indexed field)
+  lines = writeFile.content.split("\n")
+  if lines[0] == "" then lines = []
+  lines.push(self._stringify(_obj))
+  writeFile.set_content(lines.sort.join("\n"))
+
+  return _obj
+end function
+
+PotDB.insertMany = function(objs)
+  count = 0
+  for obj in objs
+    _obj = self.insertOne(obj)
+    if _obj then count = count + 1
+  end for
+  return { "success": count > 0, "count": count }
+end function
+
+PotDB.findOne = function(query)
+  queryKey = query.indexes[0]
+  for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+    parsedObjs = []
+    for line in file.content.split("\n")
+      if line == "" then continue
+      parsedObjs.push(self._parse(line))
+    end for
+    sorted = parsedObjs
+    if queryKey != self.index then sorted = parsedObjs.sort(queryKey)
+    index = self._binarySearch(query, sorted)
+
+    if index >= 0 and self._checkFullQuery(sorted[index], query) then return sorted[index]
+  end for
+  return null
+end function
+
+PotDB.findMany = function(query)
+  queryKey = null
+  if query.indexes.len then queryKey = query.indexes[0]
+  found = []
+  for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+    parsedObjs = []
+    for line in file.content.split("\n")
+      if line == "" then continue
+      parsedObjs.push(self._parse(line))
+    end for
+    sorted = parsedObjs
+
+    if queryKey then
+      if queryKey != self.index then sorted = parsedObjs.sort(queryKey)
+    else
+      // Add all objects and go to next file if query is empty {}
+      found = found + sorted
+      continue
+    end if
+
+    // Binary search to make sure matching objects exist in this file
+    if self._binarySearch(query, sorted) < 0 then continue
+    
+    // Linear search until better idea
+    started = false
+    for obj in sorted
+      if obj[queryKey] == query[queryKey] then
+        started = true
+        if self._checkFullQuery(obj, query) then found.push(obj)
+      else if started == true then
+        // Since sorted, no more in this file should match
+        break
+      end if
+    end for
+  end for
+
+  return found.sort(self.index)
+end function
+
+PotDB.deleteOne = function(query)
+  queryKey = query.indexes[0]
+  for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+    if file.content.trim == "" then continue
+    parsedObjs = []
+    for line in file.content.split("\n")
+      parsedObjs.push(self._parse(line))
+    end for
+    sorted = parsedObjs
+    if queryKey != self.index then sorted = sorted.sort(queryKey)
+    index = self._binarySearch(query, sorted)
+    if index >= 0 then
+      // Verify all query keys match
+      if not self._checkFullQuery(sorted[index], query) then continue
+      lines = file.content.split("\n")
+      if index == lines.len - 1 then
+        file.set_content(lines[:-1].join("\n"))
+      else
+        file.set_content((lines[:index] + lines[index + 1:]).join("\n"))
+      end if
+      return true
+    end if
+  end for
+  return false
+end function
+
+PotDB.updateOne = function(query, updates)
+  queryKey = query.indexes[0]
+  for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+    if file.content.trim == "" then continue
+    parsedObjs = []
+    for line in file.content.split("\n")
+      parsedObjs.push(self._parse(line))
+    end for
+    sorted = parsedObjs
+    if queryKey != self.index then sorted = sorted.sort(queryKey)
+    index = self._binarySearch(query, sorted)
+    if index >= 0 then
+      if not self._checkFullQuery(sorted[index], query) then continue
+      updated = self._updateObj(sorted[index], updates)
+      lines = file.content.split("\n")
+      lines[index] = self._stringify(updated)
+      file.set_content(lines.join("\n"))
+      return updated
+    end if
+  end for
+  return null
+end function
+
+
+// Usage ------------------------------------
+// First set up the db
+db = new PotDB
+db.MAX_FILE_CHARS = 40 // To demonstrate scaling
+
+db._stringify = function(obj)
+  return obj.ip + ":" + obj.isPlayer + ":" + obj.lans.join(",")
+end function
+db._parse = function(str)
+  split = str.split(":")
+  lans = split[2].split(",")
+  if lans[0] == "" then lans = [] // Fix empty array being parsed as [""]
+  return { "ip": split[0], "isPlayer": split[1].to_int, "lans": lans }
+end function
+
+db.init("ips", "ip")
+
+// Then use the db
+print(db.insertOne({ "ip": "867.53.0.9", "isPlayer": 0, "lans": [] }))
+print(db.insertOne({ "ip": "10.10.10.10", "isPlayer": 1, "lans": ["192.168.0.1"] }))
+print(db.insertOne({ "ip": "1.1.1.1", "isPlayer": 0, "lans": [] }))
+print(db.insertOne({ "ip": "1.1.1.1", "isPlayer": 0, "lans": [] }))
+print(db.insertOne({ "ip": "2.1.1.1", "isPlayer": 0, "lans": [] }))
+print(db.insertOne({ "ip": "3.1.1.1", "isPlayer": 0, "lans": [] }))
+print(db.insertOne({ "ip": "4.1.1.1", "isPlayer": 0, "lans": [] }))
+print(db.findOne({ "ip": "867.53.0.9" }))
+print(db.findOne({ "ip": "867.53.0.9", "isPlayer": 0 }))
+print(db.findOne({ "ip": "0.0.0.0" }))
+print(db.findMany({ "isPlayer": 0 }))
+print(db.updateOne({ "ip": "867.53.0.9" }, { "isPlayer": 1 }))
+print(db.findMany({ "isPlayer": 1 }))
+print(db.deleteOne({ "ip": "1.1.1.1" }))
+print(db.updateOne({ "ip": "4.1.1.1" }, { "isPlayer": 1, "lans": ["192.168.0.2"] }))
+print(db.findMany({ "isPlayer": 1 }))
+print(db.findMany({ "isPlayer": 0 }))
+print(db.findOne({ "ip": "4.1.1.1" }).lans)
