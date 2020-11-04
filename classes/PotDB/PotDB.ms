@@ -58,20 +58,17 @@ PotDB._binarySearch = function(query, array, from, to)
 end function
 
 PotDB._checkFullQuery = function(obj, query)
-  match = true
   for key in query.indexes
-    if obj[key] != query[key] then
-      match = false
-      break
-    end if
+    if obj[key] != query[key] then return false
   end for
-  return match
+  return true
 end function
 
 // Public methods ------------------------------------
 PotDB.init = function(dbName, index)
   if not dbName then exit("You must provide a database name to <b>init()")
   if index then self.index = index
+
   // Create self.ROOT_DIR
   self.comp.create_folder(parent_path(self.ROOT_DIR), self.ROOT_DIR.split("/")[-1])
   rootDir = self.comp.File(self.ROOT_DIR)
@@ -80,7 +77,7 @@ PotDB.init = function(dbName, index)
   // Create db dir
   self.comp.create_folder(self.ROOT_DIR, dbName)
   dbDir = self.comp.File(self.ROOT_DIR + "/" + dbName)
-  if not rootDir then exit("Could not create PotDB dir at " + self.ROOT_DIR + "/" + dbName)
+  if not rootDir then exit("Could not create db dir at " + self.ROOT_DIR + "/" + dbName)
   self.name = dbName
 
   return self
@@ -89,12 +86,12 @@ end function
 PotDB.insertOne = function(obj)
   _obj = self._cloneObj(obj)
   if _obj.hasIndex(self.index) then
-    // Make sure it is not taken
+    // Make sure index field is not taken
     query = {}
     query[self.index] = _obj[self.index]
     if self.findOne(query) then return null
   else
-    // Generate ID if not provided
+    // Generate unique ID if not provided
     _obj[self.index] = self._generateID
   end if
 
@@ -103,24 +100,24 @@ PotDB.insertOne = function(obj)
 
   dbFiles = dbDir.get_files
   if not dbFiles.len then
-    self.comp.touch(dbDir.path, "0.db")
-    dbFiles.push(self.comp.File(dbDir.path + "/0.db"))
+    self.comp.touch(dbDir.path, "0.pdb")
+    dbFiles.push(self.comp.File(dbDir.path + "/0.pdb"))
   end if
 
-  // Get smallest existing file
+  // Get smallest existing file, and highest file number
   writeFile = dbFiles[0]
   highestNum = 0
   for file in dbFiles
     if file.content.len < writeFile.content.len then writeFile = file
     fileNum = file.name.split(".")[0].to_int
-    if fileNum > highestNum then highestNum = fileNum
+    if typeof(fileNum) == "number" and fileNum > highestNum then highestNum = fileNum
   end for
 
-  // Create new one if it is over MAX_FILE_CHARS
+  // Create new file (highestNum + 1) if smallest is over MAX_FILE_CHARS
   if writeFile.content.len > self.MAX_FILE_CHARS then
-    nextNum = highestNum + 1
-    self.comp.touch(dbDir.path, nextNum + ".db")
-    writeFile = self.comp.File(dbDir.path + "/" + nextNum + ".db")
+    nextFileName = (highestNum + 1) + ".pdb"
+    self.comp.touch(dbDir.path, nextFileName)
+    writeFile = self.comp.File(dbDir.path + "/" + nextFileName)
   end if
 
   // Write to file, sorted as strings (first part of string is indexed field)
@@ -135,8 +132,7 @@ end function
 PotDB.insertMany = function(objs)
   count = 0
   for obj in objs
-    _obj = self.insertOne(obj)
-    if _obj then count = count + 1
+    if self.insertOne(obj) then count = count + 1
   end for
   return { "success": count > 0, "count": count }
 end function
@@ -209,7 +205,6 @@ PotDB.deleteOne = function(query)
     if queryKey != self.index then sorted = sorted.sort(queryKey)
     index = self._binarySearch(query, sorted)
     if index >= 0 then
-      // Verify all query keys match
       if not self._checkFullQuery(sorted[index], query) then continue
       lines = file.content.split("\n")
       if index == lines.len - 1 then
@@ -282,4 +277,5 @@ print(db.deleteOne({ "ip": "1.1.1.1" }))
 print(db.updateOne({ "ip": "4.1.1.1" }, { "isPlayer": 1, "lans": ["192.168.0.2"] }))
 print(db.findMany({ "isPlayer": 1 }))
 print(db.findMany({ "isPlayer": 0 }))
+print(db.findMany({ }))
 print(db.findOne({ "ip": "4.1.1.1" }).lans)
