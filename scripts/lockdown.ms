@@ -1,9 +1,21 @@
-color = { "INFO": "#4488FF", "ERROR": "#FF4488" }
+color = { "SUCCESS": "#4488FF", "ERROR": "#FF4488", "INFO": "#BBBBBB" }
 color.apply = function(hex, text)
   if hex[0] != "#" then hex = "#" + hex
 	if hex.len != 7 and hex.len != 9 then return text
 
   return "<color=" + hex + ">" + text + "</color>"
+end function
+
+success = function(str)
+  print(color.apply(color.SUCCESS, "[+] ") + color.apply(color.INFO, str))
+end function
+
+error = function(str)
+  print(color.apply(color.ERROR, "[-] ") + color.apply(color.INFO, str))
+end function
+
+info = function(str)
+  print(color.apply(color.INFO, str))
 end function
 
 // Search array for a value (not deep)
@@ -51,7 +63,7 @@ deleteMatchingFiles = function(files, queries)
   for file in files
     if queries == null or (typeof(queries) == "string" and queries == file.name) or includes(file.name, queries) then
       file.delete
-      print(color.apply(color.INFO, "[Cleanup]") + " Deleted " + file.path)
+      success("Deleted " + file.path)
       count = count + 1
     end if
   end for
@@ -89,7 +101,7 @@ end function
 chown = function(owner, filePath, isRecursive = false)
 	file = get_shell.host_computer.File(filePath)
 	if (file == null) then 
-		print(color.apply(color.ERROR, "[chown]") + " File not found: " + filePath)
+		error("File not found: " + filePath)
 	else
 		file.set_owner(owner, isRecursive)
 	end if
@@ -103,10 +115,133 @@ chgrp = function(newGroup, filePath, isRecursive = false)
 	file = get_shell.host_computer.File(filePath)
 	
 	if file == null then 
-		print(color.apply(color.ERROR, "[chgrp]") + " File not found: " + filePath)
+	  error("File not found: " + filePath)
 	else
 		file.set_group(newGroup, isRecursive)
 	end if
+end function
+
+loadMeta = function()
+  paths = [get_shell.host_computer.current_path,"/lib","/home/guest"]
+	for p in paths
+		lib = include_lib(p + "/metaxploit.so")
+		if lib then return lib
+	end for
+	return false
+end function
+
+scanLib = function(meta, metaLib)
+  mems = meta.scan(metaLib)
+  results = []
+
+  for mem in mems
+    scanRes = meta.scan_address(metaLib, mem)
+    _vals = scanRes.split("Unsafe check: ")[1:]
+    for _val in _vals
+      val = _val.split("<b>")[1].split("</b>")[0]
+      results.push({ "mem": mem, "val": val })
+    end for
+  end for
+
+  return results
+end function
+
+_getFiles = function(dir, keyword)
+  files = dir.get_files
+	res = []
+  
+  for file in files
+    if keyword == "all" or file.path.indexOf(keyword) then res.push(file)
+  end for
+
+	return res
+end function
+
+_getFolders = function(dir, keyword)
+  folders = dir.get_folders
+	res = []
+  
+  for folder in folders
+    if keyword == "all" or folder.path.indexOf(keyword) then res.push(folder) 
+
+    res = res + _getFiles(folder, keyword)
+    res = res + _getFolders(folder, keyword)
+  end for
+
+	return res
+end function
+
+dirSearch = function(rootDir, keyword = "all")
+  _rootDir = rootDir
+	while _rootDir.parent
+    _rootDir = _rootDir.parent
+  end while
+	return _getFolders(_rootDir, keyword)
+end function
+
+getSpecificFile = function(file, path)
+  foundFiles = dirSearch(file, path.split("/")[-1])
+  for found in foundFiles
+    if found.path == path then return found
+  end for
+  return null
+end function
+
+killRouter = function()
+  meta = loadMeta
+  if not meta then return error("Could not find Metaxploit")
+
+  objects = []
+  metaLib = null
+
+  netSession = meta.net_use(get_router.public_ip, 0)
+  if not netSession then
+    globals.routerSecured = true
+    return success("Router is already killed")
+  end if
+
+  print("Attempt to secure router by renaming kernel_router.so?")
+  if not confirm then return
+
+  metaLib = netSession.dump_lib
+  if not metaLib then return error("Router kernel_router lib not found")
+
+  vulns = scanLib(meta, metaLib)
+
+  for vuln in vulns
+    res = metaLib.overflow(vuln.mem, vuln.val, get_router.local_ip)
+
+    if res then
+      rootDir = res
+      if typeof(rootDir) == "computer" then
+        rootDir = rootDir.File("/")
+      else if typeof(rootDir) == "shell" then
+        rootDir = rootDir.host_computer.File("/")
+      end if
+
+      // Try to delete router lib, return if successful
+      routerLib = getSpecificFile(rootDir, "/lib/kernel_router.so")
+      if routerLib and routerLib.has_permission("w") and corruptLib(routerLib) then
+        globals.routerSecured = true
+        return success("Router kernel_router lib corrupted")
+      end if
+    end if
+  end for
+  error("Could not secure router")
+end function
+
+corruptLib = function(libFile)
+  return libFile.rename("_" + libFile.name) == ""
+end function
+
+killSSH = function()
+  sshLib = get_shell.host_computer.File("/lib/libssh.so")
+  if sshLib and corruptLib(sshLib) then
+    globals.sshSecured = true
+    return success("Local libssh lib corrupted")
+  end if
+  error("Could not corrupt SSH lib")
+  info("Try manually running <b>/server/sshd stop")
 end function
 
 // Delete potentially dangerous files
@@ -121,7 +256,7 @@ cleanup = function()
     if file and file.is_binary then
       file.delete
       comp.touch("/lib", path.split("/")[-1])
-      print(color.apply(color.INFO, "[Cleanup]") + " Secured vulnerable lib: " + path)
+      success("Secured vulnerable lib: " + path)
     end if
   end for
 
@@ -131,7 +266,7 @@ cleanup = function()
       file.move("/bin", file.name)
     end for
     comp.File("/usr").delete
-    print(color.apply(color.INFO, "[Cleanup]") + " Moved /usr/bin to /bin")
+    success("Moved /usr/bin to /bin")
   end if
 
   count = count + deleteMatchingFiles(getFiles("Config"), [ "Mail.txt", "Bank.txt" ])
@@ -141,7 +276,7 @@ cleanup = function()
 
   s = ""
   if count != 1 then s = "s"
-  print(color.apply(color.INFO, "[Cleanup]") + " Found and deleted " + count + " potentially dangerous file" + s)
+  success("Found and deleted " + count + " potentially dangerous file" + s)
 end function
 
 // Remove permissions from all but a few files
@@ -153,10 +288,13 @@ lockdown = function()
   chown("root", "/", true)
   chgrp("root", "/", true)
 
-  print(color.apply(color.INFO, "[Lockdown]") + " Restricted permissions")
+  success("Restricted permissions")
 
-  if not globals.isServer then
-    print(color.apply(color.INFO, "[Lockdown]") + " Allowing user access for login")
+  if globals.isServer then
+    success("Machine fully locked down as rental server")
+    print(color.apply(color.ERROR, "If this is a user machine, undo changes while still root"))
+  else
+    success("Allowing user access for login")
     chmod("g+x", "/bin/sudo") // allow to get root access on login
     chmod("g+x", "/bin/ssh") // allow bounce connections from Map
 
@@ -165,21 +303,48 @@ lockdown = function()
     chmod("g+x", "/bin/Terminal.exe") // allow to login as root with sudo
     chmod("g+x", "/bin/Manual.exe") // allow Taskbar Help
     chmod("g+x", "/bin/Settings.exe") // allow Taskbar Preferences
+    success("Machine locked down as user home computer")
   end if
+end function
+
+confirm = function()
+  return user_input("y/n >").lower == "y"
+end function
+
+secureNetwork = function()
+  // Lock down SSH if available
+  if get_shell.host_computer.File("/lib/libssh.so") then
+    print("Kill SSH by renaming libssh.so?")
+    if confirm then killSSH
+  else if get_shell.host_computer.File("/lib/_libssh.so") then
+    success("SSH lib already renamed")
+    globals.sshSecured = true
+  else
+    success("No SSH lib detected")
+    globals.sshSecured = true
+  end if
+
+  killRouter
 end function
 
 
 globals.isServer = true
+globals.routerSecured = false
+globals.sshSecured = false
+
 if active_user != "root" then exit("Must be ran as root")
 if user_bank_number or user_mail_address then globals.isServer = false
 
 cleanup
 lockdown
-print(color.apply(color.INFO, "Lockdown Complete"))
+secureNetwork
 
-if globals.isServer then
-  print(color.apply(color.ERROR, "Machine fully locked down as rental server"))
-  print(color.apply(color.ERROR, "If this is a user machine, undo changes while still root"))
+if sshSecured and routerSecured then
+  success("You are 99% unhackable")
+else if sshSecured and not routerSecured then
+  error("Router not secured, you may be vulnerable through the router")
+else if routerSecured and not sshSecured then
+  error("Router secured but SSH still open, port 22 may be vulnerable")
 else
-  print(color.apply(color.INFO, "Machine locked down as user home computer"))
+  error("Router and SSH are both open for attack")
 end if
