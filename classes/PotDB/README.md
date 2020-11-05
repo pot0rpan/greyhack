@@ -40,7 +40,7 @@ db.findMany({ "isPlayer": 0 })
 // [{ "ip": "867.53.0.9", "isPlayer": 0 }]
 
 db.findMany({})
-// [{ "ip": "867.53.0.9", "isPlayer": 0 }, { "ip": "1.1.1.1", "isPlayer": 1 }]
+// [{ "ip": "1.1.1.1", "isPlayer": 1 }, { "ip": "867.53.0.9", "isPlayer": 0 }]
 
 db.updateOne({ "ip": "867.53.0.9" }, { "isPlayer": 1 })
 // { "ip": "867.53.0.9", "isPlayer": 1 }
@@ -75,7 +75,7 @@ Both properties are optional and have default fallbacks. But _they should only b
   - Insert one object into the database
   - Returns `null` if primary key already exists
   - If no primary key is supplied, one will be generated
-- `insertMany(objects) => { "success": bool, "count": int }`
+- `insertMany(object[]) => { "success": bool, "count": int }`
   - Insert many objects into the database
 - `findOne(query) => object | null`
   - Find first object matching `query`

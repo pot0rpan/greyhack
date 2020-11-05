@@ -1,4 +1,4 @@
-PotDB = { "name": 0, "_stringify": 0, "_parse": 0 }
+PotDB = { "name": 0, "_stringify": 0, "_parse": 0 } // Supplied by user
 PotDB.index = "id"
 PotDB.comp = get_shell.host_computer
 
@@ -34,7 +34,8 @@ PotDB._generateID = function()
 end function
 
 // Returns index of found obj, or -1
-// Array MUST be sorted by key in query object
+// Array MUST be sorted by first key in query object,
+// and the first key is the only key checked
 PotDB._binarySearch = function(query, array, from, to)
   if typeof(from) != "number" then from = 0
   if typeof(to) != "number" then to = array.len - 1
@@ -64,6 +65,27 @@ PotDB._checkFullQuery = function(obj, query)
   return true
 end function
 
+PotDB._parseFile = function(file)
+  parsedObjs = []
+  for line in file.content.split("\n")
+    if line == "" then continue
+    parsedObjs.push(self._parse(line))
+  end for
+  return parsedObjs
+end function
+
+PotDB._writeFile = function(file, lines)
+  strings = lines
+  if lines.len < 1 then return file.set_content("")
+  if typeof(lines[0]) != "string" then
+    strings = []
+    for obj in lines
+      strings.push(self._stringify(obj))
+    end for
+  end if
+  file.set_content(strings.join("\n"))
+end function
+
 // Public methods ------------------------------------
 PotDB.init = function(dbName, index)
   if not dbName then exit("You must provide a database name to <b>init()")
@@ -72,15 +94,13 @@ PotDB.init = function(dbName, index)
   // Create self.ROOT_DIR
   self.comp.create_folder(parent_path(self.ROOT_DIR), self.ROOT_DIR.split("/")[-1])
   rootDir = self.comp.File(self.ROOT_DIR)
-  if not rootDir then exit("Could not create PotDB root at " + self.ROOT_DIR)
+  if not rootDir then exit("Could not create DB root dir at " + self.ROOT_DIR)
 
-  // Create db dir
+  // Create dir for this DB
   self.comp.create_folder(self.ROOT_DIR, dbName)
   dbDir = self.comp.File(self.ROOT_DIR + "/" + dbName)
-  if not rootDir then exit("Could not create db dir at " + self.ROOT_DIR + "/" + dbName)
+  if not rootDir then exit("Could not create DB dir at " + self.ROOT_DIR + "/" + dbName)
   self.name = dbName
-
-  return self
 end function
 
 PotDB.insertOne = function(obj)
@@ -124,7 +144,7 @@ PotDB.insertOne = function(obj)
   lines = writeFile.content.split("\n")
   if lines[0] == "" then lines = []
   lines.push(self._stringify(_obj))
-  writeFile.set_content(lines.sort.join("\n"))
+  self._writeFile(writeFile, lines.sort)
 
   return _obj
 end function
@@ -140,16 +160,10 @@ end function
 PotDB.findOne = function(query)
   queryKey = query.indexes[0]
   for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
-    parsedObjs = []
-    for line in file.content.split("\n")
-      if line == "" then continue
-      parsedObjs.push(self._parse(line))
-    end for
-    sorted = parsedObjs
-    if queryKey != self.index then sorted = parsedObjs.sort(queryKey)
-    index = self._binarySearch(query, sorted)
-
-    if index >= 0 and self._checkFullQuery(sorted[index], query) then return sorted[index]
+    parsedObjs = self._parseFile(file)
+    if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
+    index = self._binarySearch(query, parsedObjs)
+    if index >= 0 and self._checkFullQuery(parsedObjs[index], query) then return parsedObjs[index]
   end for
   return null
 end function
@@ -158,28 +172,24 @@ PotDB.findMany = function(query)
   queryKey = null
   if query.indexes.len then queryKey = query.indexes[0]
   found = []
+
   for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
-    parsedObjs = []
-    for line in file.content.split("\n")
-      if line == "" then continue
-      parsedObjs.push(self._parse(line))
-    end for
-    sorted = parsedObjs
+    parsedObjs = self._parseFile(file)
 
     if queryKey then
-      if queryKey != self.index then sorted = parsedObjs.sort(queryKey)
+      if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
     else
       // Add all objects and go to next file if query is empty {}
-      found = found + sorted
+      found = found + parsedObjs
       continue
     end if
 
     // Binary search to make sure matching objects exist in this file
-    if self._binarySearch(query, sorted) < 0 then continue
+    if self._binarySearch(query, parsedObjs) < 0 then continue
     
     // Linear search until better idea
     started = false
-    for obj in sorted
+    for obj in parsedObjs
       if obj[queryKey] == query[queryKey] then
         started = true
         if self._checkFullQuery(obj, query) then found.push(obj)
@@ -195,49 +205,45 @@ end function
 
 PotDB.deleteOne = function(query)
   queryKey = query.indexes[0]
+
   for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
-    if file.content.trim == "" then continue
-    parsedObjs = []
-    for line in file.content.split("\n")
-      parsedObjs.push(self._parse(line))
-    end for
-    sorted = parsedObjs
-    if queryKey != self.index then sorted = sorted.sort(queryKey)
-    index = self._binarySearch(query, sorted)
+    parsedObjs = self._parseFile(file)
+    if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
+    index = self._binarySearch(query, parsedObjs)
+
     if index >= 0 then
-      if not self._checkFullQuery(sorted[index], query) then continue
-      lines = file.content.split("\n")
-      if index == lines.len - 1 then
-        file.set_content(lines[:-1].join("\n"))
+      if not self._checkFullQuery(parsedObjs[index], query) then continue
+      if index == parsedObjs.len - 1 then
+        parsedObjs.pop
       else
-        file.set_content((lines[:index] + lines[index + 1:]).join("\n"))
+        parsedObjs = parsedObjs[:index] + parsedObjs[index + 1:]
       end if
+      self._writeFile(file, parsedObjs)
       return true
     end if
   end for
+
   return false
 end function
 
 PotDB.updateOne = function(query, updates)
   queryKey = query.indexes[0]
+
   for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
     if file.content.trim == "" then continue
-    parsedObjs = []
-    for line in file.content.split("\n")
-      parsedObjs.push(self._parse(line))
-    end for
-    sorted = parsedObjs
-    if queryKey != self.index then sorted = sorted.sort(queryKey)
-    index = self._binarySearch(query, sorted)
+    parsedObjs = self._parseFile(file)
+    if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
+    index = self._binarySearch(query, parsedObjs)
     if index >= 0 then
-      if not self._checkFullQuery(sorted[index], query) then continue
-      updated = self._updateObj(sorted[index], updates)
+      if not self._checkFullQuery(parsedObjs[index], query) then continue
+      updated = self._updateObj(parsedObjs[index], updates)
       lines = file.content.split("\n")
       lines[index] = self._stringify(updated)
-      file.set_content(lines.join("\n"))
+      self._writeFile(file, lines)
       return updated
     end if
   end for
+
   return null
 end function
 
@@ -250,6 +256,7 @@ db.MAX_FILE_CHARS = 40 // To demonstrate scaling
 db._stringify = function(obj)
   return obj.ip + ":" + obj.isPlayer + ":" + obj.lans.join(",")
 end function
+
 db._parse = function(str)
   split = str.split(":")
   lans = split[2].split(",")
