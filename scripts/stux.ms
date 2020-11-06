@@ -68,24 +68,35 @@ printHeader = function()
   end if
 end function
 
-userInputStr = function(section)
-  str = _white("[" + _blue(section.upper) + "] ")
-  ip = _white(get_router.public_ip)
-  lan = _grey(HOST_SHELL.host_computer.lan_ip)
-  
-  if CURRENT_TARGET_IP then
-    ip = _red(CURRENT_TARGET_IP)
-    if CURRENT_TARGET_LAN then
-      lan = _grey(CURRENT_TARGET_LAN)
+// [SECTION] (IP - LAN)
+// [ perms ] >
+userInputStr = function(section, ip, lan, perms)
+  if lan then
+    lan = lan
+  else if not ip then
+    lan = HOST_SHELL.host_computer.lan_ip
+  end if
+  if ip then
+    ip = _red(ip)
+  else
+    ip = _white(get_router.public_ip)
+  end if
+  if perms then
+    if perms == "root" then
+      perms = _red(perms)
+    else if perms == "guest" then
+      perms = _grey(perms)
     else
-      lan = null
+      perms = _blue(perms)
     end if
+  else
+    perms = "-"
   end if
 
-  ipStr = ip
-  if lan then ipStr = ipStr + _grey(" -> " + lan)
+  ipStr = _bold(ip)
+  if lan then ipStr = ipStr + _grey(" - " + lan)
 
-  return str + _white("(" + ipStr + ")") + "\n" + _blue("> ")
+  return "\n" + _white("[" + _blue(section.upper) + "] ") + _white("(" + ipStr + ")") + "\n" + _white("[ " + perms + " ]") + _blue(" > ")
 end function
 
 isAParam = function(paramType)
@@ -630,7 +641,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
       end if
 
       if res then
-        obj = { "res": res, "type": typeof(res), "mem": vuln.mem, "val": vuln.val, "metaLib": metaLib, "port": port, "lan": lan, "perms": guessPerms(res) }
+        obj = { "res": res, "type": typeof(res), "mem": vuln.mem, "val": vuln.val, "metaLib": metaLib, "port": port, "ip": ip, "lan": lan, "perms": guessPerms(res) }
 
         if is_lan_ip(lan) then
           // Shell will always be the router, not the lan
@@ -1063,15 +1074,12 @@ runMain = function(command)
     else if comm == "ssh" then
       split = args.split(" ")
       if split.len == 3 then
-        globals.CURRENT_TARGET_IP = split[2]
         remoteShell = HOST_SHELL.connect_service(split[2], 22, split[0], split[1])
-        if remoteShell then use({ "type": "shell", "res": remoteShell, "lan": remoteShell.host_computer.lan_ip })
+        if remoteShell then use({ "type": "shell", "res": remoteShell, "ip": split[2], "lan": remoteShell.host_computer.lan_ip, "perms": split[0] })
       end if
     end if
 
-    globals.CURRENT_TARGET_IP = null
-    globals.CURRENT_TARGET_LAN = null
-    command = user_input(userInputStr("Main"))
+    command = user_input(userInputStr("Main", null, null, guessPerms(HOST_SHELL)))
     HISTORY.push(current_date + " :: " + command)
   end while
 end function
@@ -1118,9 +1126,7 @@ runRemote = function(target, objs)
       objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
     end if
 
-    globals.CURRENT_TARGET_IP = ip
-    globals.CURRENT_TARGET_LAN = null
-    command = user_input(userInputStr("Remote"))
+    command = user_input(userInputStr("Remote", ip))
     HISTORY.push(current_date + " :: " + command)
   end while
 
@@ -1166,7 +1172,7 @@ runLocal = function(objs)
       end if
     end if
 
-    command = user_input(userInputStr("Local"))
+    command = user_input(userInputStr("Local", null, null, guessPerms(HOST_SHELL)))
     HISTORY.push(current_date + " :: " + command)
   end while
 
@@ -1175,17 +1181,16 @@ runLocal = function(objs)
 end function
 
 use = function(vuln)
-  globals.CURRENT_TARGET_LAN = vuln.lan
   if vuln.type == "file" then
-    useFile(getRootDir(vuln.res))
+    useFile(getRootDir(vuln.res), vuln)
   else if vuln.type == "computer" then
-    useComputer(vuln.res)
+    useComputer(vuln.res, vuln)
   else if vuln.type == "shell" then
-    useShell(vuln.res)
+    useShell(vuln.res, vuln)
   end if
 end function
 
-useFile = function(file)
+useFile = function(file, vuln)
   commands = UNIVERSAL_COMMANDS + FILE_COMMANDS
   command = ""
 
@@ -1200,12 +1205,12 @@ useFile = function(file)
     else if handleFileCommands(file, comm, args) then
     end if
 
-    command = user_input(userInputStr("File"))
+    command = user_input(userInputStr("File", vuln.ip, vuln.lan, vuln.perms))
     HISTORY.push(current_date + " :: " + command)
   end while
 end function
 
-useComputer = function(comp)
+useComputer = function(comp, vuln)
   commands = UNIVERSAL_COMMANDS + FILE_COMMANDS + COMP_COMMANDS
   command = ""
   file = comp.File("/")
@@ -1222,12 +1227,12 @@ useComputer = function(comp)
     else if handleComputerCommands(comp, comm, args) then
     end if
 
-    command = user_input(userInputStr("Computer"))
+    command = user_input(userInputStr("Computer", vuln.ip, vuln.lan, vuln.perms))
     HISTORY.push(current_date + " :: " + command)
   end while
 end function
 
-useShell = function(shell)
+useShell = function(shell, vuln)
   //TODO: Only add REMOTE_SHELL_COMMANDS if actually remote
   commands = UNIVERSAL_COMMANDS + FILE_COMMANDS + COMP_COMMANDS + SHELL_COMMANDS + REMOTE_SHELL_COMMANDS
   command = ""
@@ -1248,7 +1253,7 @@ useShell = function(shell)
     else if handleRemoteShellCommands(shell, comm, args) then
     end if
 
-    command = user_input(userInputStr("Shell"))
+    command = user_input(userInputStr("Shell", vuln.ip, vuln.lan, vuln.perms))
     HISTORY.push(current_date + " :: " + command)
   end while
 end function
@@ -1874,7 +1879,6 @@ SESSIONS = {}
 VULNS = {}
 LAST_SESSION = null
 HOST_SHELL = get_shell
-CURRENT_TARGET_IP = null
 
 UNIVERSAL_COMMANDS = []
 UNIVERSAL_COMMANDS.push({ "title": "clear", "desc": "Clear the terminal" })
