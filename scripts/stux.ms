@@ -1957,7 +1957,12 @@ authorize
 
 commandAndArgs = ""
 if params.len > 0 then
-  commandAndArgs = params.join(" ")
+  // Remove -s or --save if provided
+  _params = []
+  for p in params
+    if ["-s", "--save"].indexOf(p) == null then _params.push(p)
+  end for
+  commandAndArgs = _params.join(" ")
   HISTORY.push(current_date + " :: " + commandAndArgs)
 end if
 runMain(commandAndArgs)
