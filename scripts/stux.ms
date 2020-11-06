@@ -47,7 +47,7 @@ _white = function(s)
 end function
 
 _grey = function(s)
-  return _colorStr(s, "bbbbbb")
+  return _colorStr(s, "aaaaaa")
 end function
 
 _red = function(s)
@@ -68,8 +68,24 @@ printHeader = function()
   end if
 end function
 
-userInputStr = function(text)
-  return _blue(PROGRAM_NAME + _white(" [" + text.upper + "]") + " > ")
+userInputStr = function(section)
+  str = _white("[" + _blue(section.upper) + "] ")
+  ip = _white(get_router.public_ip)
+  lan = _grey(HOST_SHELL.host_computer.lan_ip)
+  
+  if CURRENT_TARGET_IP then
+    ip = _red(CURRENT_TARGET_IP)
+    if CURRENT_TARGET_LAN then
+      lan = _grey(CURRENT_TARGET_LAN)
+    else
+      lan = null
+    end if
+  end if
+
+  ipStr = ip
+  if lan then ipStr = ipStr + _grey(" -> " + lan)
+
+  return str + _white("(" + ipStr + ")") + "\n" + _blue("> ")
 end function
 
 isAParam = function(paramType)
@@ -1044,8 +1060,17 @@ runMain = function(command)
       end if
     else if comm == "banner" then
       printHeader
+    else if comm == "ssh" then
+      split = args.split(" ")
+      if split.len == 3 then
+        globals.CURRENT_TARGET_IP = split[2]
+        remoteShell = HOST_SHELL.connect_service(split[2], 22, split[0], split[1])
+        if remoteShell then use({ "type": "shell", "res": remoteShell, "lan": remoteShell.host_computer.lan_ip })
+      end if
     end if
 
+    globals.CURRENT_TARGET_IP = null
+    globals.CURRENT_TARGET_LAN = null
     command = user_input(userInputStr("Main"))
     HISTORY.push(current_date + " :: " + command)
   end while
@@ -1093,6 +1118,8 @@ runRemote = function(target, objs)
       objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
     end if
 
+    globals.CURRENT_TARGET_IP = ip
+    globals.CURRENT_TARGET_LAN = null
     command = user_input(userInputStr("Remote"))
     HISTORY.push(current_date + " :: " + command)
   end while
@@ -1148,6 +1175,7 @@ runLocal = function(objs)
 end function
 
 use = function(vuln)
+  globals.CURRENT_TARGET_LAN = vuln.lan
   if vuln.type == "file" then
     useFile(getRootDir(vuln.res))
   else if vuln.type == "computer" then
@@ -1846,6 +1874,7 @@ SESSIONS = {}
 VULNS = {}
 LAST_SESSION = null
 HOST_SHELL = get_shell
+CURRENT_TARGET_IP = null
 
 UNIVERSAL_COMMANDS = []
 UNIVERSAL_COMMANDS.push({ "title": "clear", "desc": "Clear the terminal" })
@@ -1856,13 +1885,14 @@ UNIVERSAL_COMMANDS.push({ "title": "history", "desc": "Print command history" })
 
 MAIN_COMMANDS = []
 MAIN_COMMANDS.push({ "title": "banner", "desc": "Print header and metaxploit version" })
-MAIN_COMMANDS.push({ "title": "[target ip or url]", "desc": "Start hacking the specified target" })
+MAIN_COMMANDS.push({ "title": "[target IP or URL]", "desc": "Start hacking the specified target" })
 MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" })
 MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
 MAIN_COMMANDS.push({ "title": "sessions [clear?]", "desc": "Show background sessions" })
 MAIN_COMMANDS.push({ "title": "resume [sess id?]", "desc": "Resume specific or most recent background session" })
 MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal credentials from random IPs" })
 MAIN_COMMANDS.push({ "title": "find [num IPs or list path]", "desc": "Loop through IPs to find interesting machines" })
+MAIN_COMMANDS.push({ "title": "ssh [user] [pass] [IP]", "desc": "Get shell on remote machine" })
 
 REMOTE_COMMANDS = []
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
