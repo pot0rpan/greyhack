@@ -124,7 +124,7 @@ padSpaces = function(str, len, char=" ")
 end function
 
 printHelpCommands = function(commands = [])
-  commands = [{ "title": "help", "desc": "Show this menu" }] + commands + [{ "title": "exit", "desc": "Go back" }]
+  commands = commands + [{ "title": "General Commands:" }, { "title": "help", "desc": "Show this menu" }, { "title": "exit", "desc": "Go back" }]
 
   maxLen = 0
   for command in commands
@@ -133,7 +133,11 @@ printHelpCommands = function(commands = [])
 
   strs = []
   for command in commands
-    strs.push(_bold(" " + _white(padSpaces(command.title, maxLen))) + _blue(" -> ") + _grey(command.desc))
+    if command.hasIndex("desc") then
+      strs.push(" " + _white(padSpaces(command.title, maxLen)) + _blue(" -> ") + _grey(command.desc))
+    else
+      strs.push(_bold(_white(command.title)))
+    end if
   end for
   strs = [""] + strs + [""]
   print(strs.join("\n"))
@@ -1880,25 +1884,25 @@ VULNS = {}
 LAST_SESSION = null
 HOST_SHELL = get_shell
 
-UNIVERSAL_COMMANDS = []
+UNIVERSAL_COMMANDS = [{ "title": "Universal Commands:" }]
 UNIVERSAL_COMMANDS.push({ "title": "clear", "desc": "Clear the terminal" })
 UNIVERSAL_COMMANDS.push({ "title": "md5 [string]", "desc": "Create MD5 hash of provided string" })
-UNIVERSAL_COMMANDS.push({ "title": "decipher [user:hash]", "desc": "Decipher MD5 hash of provided string" })
+UNIVERSAL_COMMANDS.push({ "title": "decipher [user:hash]", "desc": "Decipher provided MD5 hash" })
 UNIVERSAL_COMMANDS.push({ "title": "ifconfig", "desc": "See local connection info" })
 UNIVERSAL_COMMANDS.push({ "title": "history", "desc": "Print command history" })
 
-MAIN_COMMANDS = []
+MAIN_COMMANDS = [{ "title": "Main Commands:" }]
 MAIN_COMMANDS.push({ "title": "banner", "desc": "Print header and metaxploit version" })
-MAIN_COMMANDS.push({ "title": "[target IP or URL]", "desc": "Start hacking the specified target" })
+MAIN_COMMANDS.push({ "title": "[IP or URL]", "desc": "Start hacking the specified target" })
 MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" })
-MAIN_COMMANDS.push({ "title": "local", "desc": "Hack local libs for escalation" })
+MAIN_COMMANDS.push({ "title": "local", "desc": "Interact with host machine" })
 MAIN_COMMANDS.push({ "title": "sessions [clear?]", "desc": "Show background sessions" })
 MAIN_COMMANDS.push({ "title": "resume [sess id?]", "desc": "Resume specific or most recent background session" })
 MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal credentials from random IPs" })
 MAIN_COMMANDS.push({ "title": "find [num IPs or list path]", "desc": "Loop through IPs to find interesting machines" })
 MAIN_COMMANDS.push({ "title": "ssh [user] [pass] [IP]", "desc": "Get shell on remote machine" })
 
-REMOTE_COMMANDS = []
+REMOTE_COMMANDS = [{ "title": "Remote Commands:" }]
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
 REMOTE_COMMANDS.push({ "title": "whois", "desc": "Get whois info" })
 REMOTE_COMMANDS.push({ "title": "hack [sub-router lan or port]", "desc": "Scan port for vulnerabilities" })
@@ -1906,13 +1910,13 @@ REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from 
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack creds from machines connected to router" })
 
-LOCAL_COMMANDS = []
+LOCAL_COMMANDS = [{ "title": "Local Commands:" }]
 LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabilities" })
 LOCAL_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 LOCAL_COMMANDS.push({ "title": "sudo [user] [pass]", "desc": "Escalate local shell" })
 
-FILE_COMMANDS = []
+FILE_COMMANDS = [{ "title": "File Commands:" }]
 FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Print contents of a file" })
 FILE_COMMANDS.push({ "title": "find [query?]", "desc": "Show all files, or files matching query" })
 FILE_COMMANDS.push({ "title": "perm [w|r|x]", "desc": "Show files with certain permission" })
@@ -1927,7 +1931,7 @@ FILE_COMMANDS.push({ "title": "chmod [perms] [file]", "desc": "Modify file permi
 FILE_COMMANDS.push({ "title": "chgrp [file] [group]", "desc": "Modify file group (ROOT)" })
 FILE_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on the machine (ROOT)" })
 
-COMP_COMMANDS = []
+COMP_COMMANDS = [{ "title": "Computer Commands:" }]
 COMP_COMMANDS.push({ "title": "ps", "desc": "Show running processes" })
 COMP_COMMANDS.push({ "title": "kill [pid]", "desc": "Kill a process" })
 COMP_COMMANDS.push({ "title": "touch [path] [filename]", "desc": "Create a text file" })
@@ -1942,8 +1946,8 @@ COMP_COMMANDS.push({ "title": "unhide", "desc": "Restore hidden file system (ROO
 COMP_COMMANDS.push({ "title": "zipbomb", "desc": "Create tons of files in /root and users' desktop (ROOT)" })
 COMP_COMMANDS.push({ "title": "spy [seconds]", "desc": "Show player actions in real time" })
 
-SHELL_COMMANDS = []
-SHELL_COMMANDS.push({ "title": "run [file] [args?]", "desc": "Run a program on the target machine" })
+SHELL_COMMANDS = [{ "title": "Shell Commands:" }]
+SHELL_COMMANDS.push({ "title": "run [file] [args?]", "desc": "Run a binary program" })
 SHELL_COMMANDS.push({ "title": "shell", "desc": "Launch interactive shell" })
 
 REMOTE_SHELL_COMMANDS = []
