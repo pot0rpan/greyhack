@@ -39,7 +39,7 @@ _colorStr = function(s, c)
 end function
 
 _blue = function(s)
-  return _colorStr(s, "4488ff")
+  return _colorStr(s, "4a64ff")
 end function
 
 _white = function(s)
@@ -51,7 +51,7 @@ _grey = function(s)
 end function
 
 _red = function(s)
-  return _colorStr(s, "ff4488")
+  return _colorStr(s, "e2126b")
 end function
 
 _bold = function(s)
@@ -68,18 +68,18 @@ printHeader = function()
   end if
 end function
 
-// [SECTION] (IP - LAN)
-// [ perms ] >
+// (section) [perms]@[IP-LAN]
+// > _
 userInputStr = function(section, ip, lan, perms)
-  if lan then
-    lan = lan
-  else if not ip then
+  sectionStr = _blue("(" + section.lower + ")")
+  if not (ip and lan) then
     lan = HOST_SHELL.host_computer.lan_ip
   end if
   if ip then
     ip = _red(ip)
+    sectionStr = _red("(" + section.lower + ")")
   else
-    ip = _white(get_router.public_ip)
+    ip = get_router.public_ip
   end if
   if perms then
     if perms == "root" then
@@ -90,13 +90,13 @@ userInputStr = function(section, ip, lan, perms)
       perms = _blue(perms)
     end if
   else
-    perms = "-"
+    perms = _grey("-")
   end if
 
   ipStr = _bold(ip)
-  if lan then ipStr = ipStr + _grey(" - " + lan)
+  if lan then ipStr = ipStr + _grey("-" + lan)
 
-  return "\n" + _white("[" + _blue(section.upper) + "] ") + _white("(" + ipStr + ")") + "\n" + _white("[ " + perms + " ]") + _blue(" > ")
+  return "\n" + _white(_bold(sectionStr) + " [" + perms + "]" + _grey("@") + "[" + ipStr + "]" + "\n" + _white(_bold("> ")))
 end function
 
 isAParam = function(paramType)
@@ -107,7 +107,7 @@ isAParam = function(paramType)
 end function
 
 error = function(str, _exit = false)
-  print(_red(_bold("  ERROR:  ")) + _grey(str))
+  print(_red(_bold(" ERROR: ")) + _grey(str))
   if _exit then exit
 end function
 
@@ -139,7 +139,7 @@ printHelpCommands = function(commands = [])
       strs.push(_bold(_white(command.title)))
     end if
   end for
-  strs = [""] + strs + [""]
+  strs = [""] + strs
   print(strs.join("\n"))
 end function
 
@@ -537,25 +537,24 @@ nmap = function(ip, hubLans)
 
   print(_bold(" "))
   if ip != hub.local_ip then
-    print(_white(_bold("Public IP: " + ip + "  Private IP: " + hub.local_ip)))
+    print(_blue(_bold("Public IP: " + ip + "  Private IP: " + hub.local_ip)))
     print(_grey(whois(ip)))
   else
-    print(_white(_bold("Private IP: " + hub.local_ip)))
+    print(_blue(_bold("Private IP: " + hub.local_ip)))
   end if
   if hub.essid_name then
     print(_white(_bold(hub.essid_name)) + _grey(" (" + hub.bssid_name + ")"))
   end if
 
   heading = "PORT FORWARDED OPEN SERVICE VERSION LAN\n"
-  print("\n" + _blue("NMAP results for " + _bold(ip)))
-  print(_white(format_columns(heading + portsStrs.join("\n"))) + "\n")
+  print("\n" + _white(format_columns(heading + portsStrs.join("\n"))))
 end function
 
 ifconfig = function()
   router = get_router
   print("\n" + _white(_bold(router.essid_name)) + _grey(" (" + router.bssid_name + ")"))
   print(_white("Public IP: " + _bold(router.public_ip)))
-  print(_white("Private IP: " + _bold(router.local_ip) + "\n "))
+  print(_white("Private IP: " + _bold(router.local_ip)))
 end function
 
 // All args are optional
@@ -647,7 +646,12 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
       if res then
         obj = { "res": res, "type": typeof(res), "mem": vuln.mem, "val": vuln.val, "metaLib": metaLib, "port": port, "ip": ip, "lan": lan, "perms": guessPerms(res) }
 
-        if is_lan_ip(lan) then
+        // Fix LAN
+        if typeof(obj.res) == "computer" then
+          obj.lan = obj.res.lan_ip
+        else if typeof(obj.res) == "shell" then
+          obj.lan = obj.res.host_computer.lan_ip
+        else if is_lan_ip(lan) then
           // Shell will always be the router, not the lan
           // Router should also have /lib/kernel_router.so
           rootDir = obj.res
@@ -971,24 +975,44 @@ spy = function(comp, seconds)
     end for
   end function
 
-  while 1
-    print(_white("Spying for " + seconds + " seconds..."))
-    lastProcs = comp.show_procs.split("\n")
-    lastFiles = dirSearch(comp.File("/"))
-    start = time
+  print(_white("Spying for " + seconds + " seconds..."))
+  lastProcs = comp.show_procs.split("\n")
+  lastFiles = dirSearch(comp.File("/"))
+  start = time
 
-    while time - start < seconds
-      procs = comp.show_procs.split("\n")
-      files = dirSearch(comp.File("/"))
-      printChanges(lastProcs, procs)
-      printChanges(lastFiles, files)
-      lastProcs = procs
-      lastFiles = files
-      wait(0.5)
-    end while
-
-    if user_input(_white("Hit enter to spy again")) != "" then break
+  while time - start < seconds
+    procs = comp.show_procs.split("\n")
+    files = dirSearch(comp.File("/"))
+    printChanges(lastProcs, procs)
+    printChanges(lastFiles, files)
+    lastProcs = procs
+    lastFiles = files
+    wait
   end while
+end function
+
+appendCommandHistory = function(section, command)
+  HISTORY.push([current_date, section, command].join(" :: "))
+end function
+
+parseReuseCommand = function(command)
+  if command.indexOf("!") != null then
+    n = 0
+    for char in command
+      if char == "!" then n = n + 1
+    end for
+    if n <= globals.HISTORY.len then
+      command = globals.HISTORY[n * -1].split(" :: ")[-1]
+      print(_white("Reusing command: " + _bold(_grey(command))))
+    end if
+  end if
+  return command
+end function
+
+getUserInput = function(section, ip, lan, perms)
+  command = parseReuseCommand(user_input(userInputStr(section, ip, lan, perms)))
+  appendCommandHistory(section, command)
+  return command
 end function
 
 // Loops and handlers
@@ -1009,8 +1033,8 @@ runMain = function(command)
       runLocal
     else if comm == "random" or comm == "rand" then
       runRemote(getRandomIp)
-    else if command and is_valid_ip(resolveIp(command)) then
-      runRemote(command)
+    else if comm == "router" then
+      runRemote(get_router.public_ip)
     else if comm == "sessions" or comm == "sess" then
       if args == "clear" then
         print(_white(SESSIONS.len + " sessions cleared"))
@@ -1081,10 +1105,11 @@ runMain = function(command)
         remoteShell = HOST_SHELL.connect_service(split[2], 22, split[0], split[1])
         if remoteShell then use({ "type": "shell", "res": remoteShell, "ip": split[2], "lan": remoteShell.host_computer.lan_ip, "perms": split[0] })
       end if
+    else if command and resolveIp(command) then
+      runRemote(command)
     end if
 
-    command = user_input(userInputStr("Main", null, null, guessPerms(HOST_SHELL)))
-    HISTORY.push(current_date + " :: " + command)
+    command = getUserInput("Main", null, null, guessPerms(HOST_SHELL))
   end while
 end function
 
@@ -1130,8 +1155,7 @@ runRemote = function(target, objs)
       objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
     end if
 
-    command = user_input(userInputStr("Remote", ip))
-    HISTORY.push(current_date + " :: " + command)
+    command = getUserInput("Remote", ip)
   end while
 
   SESSIONS[target] = objects
@@ -1176,8 +1200,7 @@ runLocal = function(objs)
       end if
     end if
 
-    command = user_input(userInputStr("Local", null, null, guessPerms(HOST_SHELL)))
-    HISTORY.push(current_date + " :: " + command)
+    command = getUserInput("Local", null, null, guessPerms(HOST_SHELL))
   end while
 
   SESSIONS["local"] = objects
@@ -1209,8 +1232,7 @@ useFile = function(file, vuln)
     else if handleFileCommands(file, comm, args) then
     end if
 
-    command = user_input(userInputStr("File", vuln.ip, vuln.lan, vuln.perms))
-    HISTORY.push(current_date + " :: " + command)
+    command = getUserInput("File", vuln.ip, vuln.lan, vuln.perms)
   end while
 end function
 
@@ -1231,8 +1253,7 @@ useComputer = function(comp, vuln)
     else if handleComputerCommands(comp, comm, args) then
     end if
 
-    command = user_input(userInputStr("Computer", vuln.ip, vuln.lan, vuln.perms))
-    HISTORY.push(current_date + " :: " + command)
+    command = getUserInput("Computer", vuln.ip, vuln.lan, vuln.perms)
   end while
 end function
 
@@ -1257,8 +1278,7 @@ useShell = function(shell, vuln)
     else if handleRemoteShellCommands(shell, comm, args) then
     end if
 
-    command = user_input(userInputStr("Shell", vuln.ip, vuln.lan, vuln.perms))
-    HISTORY.push(current_date + " :: " + command)
+    command = getUserInput("Shell", vuln.ip, vuln.lan, vuln.perms)
   end while
 end function
 
@@ -1273,12 +1293,17 @@ handleUniversalCommands = function(comm, args = "")
   else if comm == "decipher" or comm == "dec" then
     decipher(args)
   else if comm == "history" or comm == "hist" then
-    hr = createHr(getLongestStr(HISTORY).len)
-    out = []
-    for hist in HISTORY
-      out.push(_white(hist))
-    end for
-    print(hr + out.join("\n") + hr)
+    if args == "clear" then
+      globals.HISTORY = []
+      print(_white("History cleared"))
+    else
+      hr = createHr(getLongestStr(HISTORY).len)
+      out = []
+      for hist in HISTORY
+        out.push(_white(hist))
+      end for
+      print(hr + out.join("\n") + hr)
+    end if
   else if comm == "ifconfig" or comm == "if" then
     ifconfig
   else
@@ -1827,7 +1852,7 @@ dos = function(comp, seconds)
         if res == 1 then print(_red("Killed " + _bold(procName) + " [" + pid + "]"))
       end if
     end for
-    wait(0.5)
+    wait
   end while
 end function
 
@@ -1888,15 +1913,17 @@ UNIVERSAL_COMMANDS = [{ "title": "Universal Commands:" }]
 UNIVERSAL_COMMANDS.push({ "title": "clear", "desc": "Clear the terminal" })
 UNIVERSAL_COMMANDS.push({ "title": "md5 [string]", "desc": "Create MD5 hash of provided string" })
 UNIVERSAL_COMMANDS.push({ "title": "decipher [user:hash]", "desc": "Decipher provided MD5 hash" })
-UNIVERSAL_COMMANDS.push({ "title": "ifconfig", "desc": "See local connection info" })
-UNIVERSAL_COMMANDS.push({ "title": "history", "desc": "Print command history" })
+UNIVERSAL_COMMANDS.push({ "title": "ifconfig", "desc": "Show local connection info" })
+UNIVERSAL_COMMANDS.push({ "title": "history [clear?]", "desc": "Show or clear command history" })
+UNIVERSAL_COMMANDS.push({ "title": "![!...]", "desc": "Reuse a previous command from history" })
 
 MAIN_COMMANDS = [{ "title": "Main Commands:" }]
-MAIN_COMMANDS.push({ "title": "banner", "desc": "Print header and metaxploit version" })
-MAIN_COMMANDS.push({ "title": "[IP or URL]", "desc": "Start hacking the specified target" })
-MAIN_COMMANDS.push({ "title": "random", "desc": "Start hacking a random target" })
+MAIN_COMMANDS.push({ "title": "banner", "desc": "Show header and metaxploit version" })
+MAIN_COMMANDS.push({ "title": "[IP or URL]", "desc": "Hack the specified target" })
+MAIN_COMMANDS.push({ "title": "random", "desc": "Hack a random target" })
+MAIN_COMMANDS.push({ "title": "router", "desc": "Hack your own network" })
 MAIN_COMMANDS.push({ "title": "local", "desc": "Interact with host machine" })
-MAIN_COMMANDS.push({ "title": "sessions [clear?]", "desc": "Show background sessions" })
+MAIN_COMMANDS.push({ "title": "sessions [clear?]", "desc": "Show or clear background sessions" })
 MAIN_COMMANDS.push({ "title": "resume [sess id?]", "desc": "Resume specific or most recent background session" })
 MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal credentials from random IPs" })
 MAIN_COMMANDS.push({ "title": "find [num IPs or list path]", "desc": "Loop through IPs to find interesting machines" })
@@ -1904,7 +1931,7 @@ MAIN_COMMANDS.push({ "title": "ssh [user] [pass] [IP]", "desc": "Get shell on re
 
 REMOTE_COMMANDS = [{ "title": "Remote Commands:" }]
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
-REMOTE_COMMANDS.push({ "title": "whois", "desc": "Get whois info" })
+REMOTE_COMMANDS.push({ "title": "whois", "desc": "Show whois info" })
 REMOTE_COMMANDS.push({ "title": "hack [sub-router lan or port]", "desc": "Scan port for vulnerabilities" })
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
@@ -1917,7 +1944,7 @@ LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object"
 LOCAL_COMMANDS.push({ "title": "sudo [user] [pass]", "desc": "Escalate local shell" })
 
 FILE_COMMANDS = [{ "title": "File Commands:" }]
-FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Print contents of a file" })
+FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Show contents of a file" })
 FILE_COMMANDS.push({ "title": "find [query?]", "desc": "Show all files, or files matching query" })
 FILE_COMMANDS.push({ "title": "perm [w|r|x]", "desc": "Show files with certain permission" })
 FILE_COMMANDS.push({ "title": "ls [path]", "desc": "Show files in a directory (recursive)" })
@@ -1940,10 +1967,10 @@ COMP_COMMANDS.push({ "title": "groups [user]", "desc": "List groups a user is in
 COMP_COMMANDS.push({ "title": "useradd [user] [pass]", "desc": "Create a user (ROOT)" })
 COMP_COMMANDS.push({ "title": "userdel [user]", "desc": "Delete a user (ROOT)" })
 COMP_COMMANDS.push({ "title": "chpass [user] [new pass]", "desc": "Change a password (ROOT)" })
-COMP_COMMANDS.push({ "title": "dos [seconds]", "desc": "Kill all processes on target for set time (ROOT)" })
 COMP_COMMANDS.push({ "title": "hide", "desc": "Move entire file system to hidden directory (ROOT)" })
 COMP_COMMANDS.push({ "title": "unhide", "desc": "Restore hidden file system (ROOT)" })
 COMP_COMMANDS.push({ "title": "zipbomb", "desc": "Create tons of files in /root and users' desktop (ROOT)" })
+COMP_COMMANDS.push({ "title": "dos [seconds]", "desc": "Kill all processes on target for set time (ROOT)" })
 COMP_COMMANDS.push({ "title": "spy [seconds]", "desc": "Show player actions in real time" })
 
 SHELL_COMMANDS = [{ "title": "Shell Commands:" }]
@@ -1967,6 +1994,7 @@ if params.len > 0 then
     if ["-s", "--save"].indexOf(p) == null then _params.push(p)
   end for
   commandAndArgs = _params.join(" ")
-  HISTORY.push(current_date + " :: " + commandAndArgs)
+  appendCommandHistory("Main", commandAndArgs)
 end if
+
 runMain(commandAndArgs)
