@@ -533,16 +533,17 @@ command["md5"] = function(args)
   if not args.len then return "<b>Usage: md5 [opt: -d] [string]"
   if args.indexOf("-d") != null then
     if not CRYPTO then return "md5: crypto.so not found"
+    print("<b> ") // Spacing so input is not overwritten by progress bar
     for arg in args
       split = arg.split(":")
       if split.len == 2 and split[1].len == 32 then
-        result = CRYPTO.decipher(arg)
+        result = CRYPTO.decipher(split[0], split[1])
         if result then return result
-        return "md5: could not decipher <b>" + arg 
+        return "md5: could not decipher credential pair <b>" + arg 
       else if arg.len == 32 then
-        result = CRYPTO.decipher("root:" + arg) // need to add a user
+        result = CRYPTO.decipher("root", arg) // need to add a user
         if result then return result
-        return "md5: could not decipher <b>" + arg
+        return "md5: could not decipher password hash <b>" + arg
       end if
     end for
     return "<b>Usage: md5 [opt: -d] [plain or user:hash]"
@@ -966,7 +967,7 @@ end function
 
 command["grep"] = function(args)
   if args.len < 2 then return "<b>Usage: grep [opt: -n] [pattern] [file?]\nReads from stdin if no file provided"
-  insensitive = false
+  insensitive = false // TODO
   numbers = false
   if args.indexOf("-n") != null then
     numbers = true
@@ -980,20 +981,23 @@ command["grep"] = function(args)
   if args.len == 1 then
     // Assume file passed in
     file = HOST_SHELL.host_computer.File(fixRelativePath(args[0]))
-    if not file then return "grep: file not found"
-    content = file.get_content
+    if file then
+      content = file.get_content
+    else
+      content = args.join(" ")
+    end if
   else
     // Std in
     content = args.join(" ")
   end if
 
-  i = 0
+  i = 1
   matches = []
   for line in content.split("\n")
     charIx = line.indexOf(pattern)
     if charIx != null then
       line = line.replace(pattern, "<color=red>" + pattern + "</color>")
-      if numbers then line = "<color=blue>" + i + ":</color>" + line
+      if numbers then line = "<color=yellow>" + i + ":</color>" + line
       matches.push(line)
     end if
     i = i + 1
@@ -1073,7 +1077,24 @@ command["man"] = function(args)
 
   if USER_COMMANDS.indexOf(args[0]) != null then return "Usage unknown, user supplied command"
 
-  return "man: unknown command"
+  // Built-in commands
+  helps = {}
+  helps.cd = "cd [target_dir]\nExample: cd ../root/Desktop"
+  helps.clear = "clear"
+  helps.echo = "echo [string]"
+  helps.env = "env"
+  helps.exit = "exit"
+  helps.file = "file [file]"
+  helps.find = "find [file]"
+  helps.grep = "grep [opt: -n] [pattern] [file | stdin]"
+  helps.man = "man [- | command]"
+  helps.md5 = "md5 [opt: -d] [string]"
+  helps.pwd = "pwd"
+  helps.tee = "<stdin> | tee [file]"
+
+  if helps.hasIndex(args[0]) then return "<b>Usage: " + helps[args[0]]
+
+  return "man: unknown command <b>" + args[0]
 end function
 
 // Main functions
@@ -1089,6 +1110,7 @@ init = function()
   if not comp.File(DATA_PATH) then
     print("First run detected, initializing...")
     print("Gsh directory created at <b>" + DATA_PATH)
+    print("Created <b>" + DATA_PATH + "/README.txt")
   end if
   comp.create_folder(parent_path(DATA_PATH), DATA_PATH.split("/")[-1])
   comp.touch(DATA_PATH, ".tmp")
@@ -1158,6 +1180,8 @@ init = function()
     print("Loaded user script <b>" + bin)
     USER_COMMANDS.push(bin)
   end for
+
+  print("Gsh ready")
 end function
 
 loadEnv = function()
@@ -1265,16 +1289,11 @@ run = function(input)
 end function
 
 
-print("gsh v0.1.0 by Pot")
+print("Gsh v0.1.1 by Pot")
 init
 
 while 1
   inputStr = user_input("[" + CURRENT_PATH + "] > <b>")
+  if ["-h","--help","help"].indexOf(inputStr) != null then inputStr = "man"
   run(inputStr)
 end while
-
-// Example commands:
-// echo "hello there" | md5 | md5 -d
-// echo /etc/passwd | cat
-// cat /etc/passwd
-// nmap 1.1.1.1 | tee nmap.txt
