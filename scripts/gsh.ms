@@ -3,6 +3,11 @@ AND = "&&"
 DATA_PATH = "/lib/gsh"
 USER_COMMANDS = []
 ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"] }
+INPUT_PROMPT = "[%CURRENT_PATH%] > "
+HOST_SHELL = null
+CURRENT_PATH = null
+CRYPTO = null
+META = null
 
 injectHandlerSrc = function(srcFile)
   commandName = srcFile.name.split(".")[0]
@@ -1059,7 +1064,7 @@ command["man"] = function(args)
   end if
 
   if args[0] == "-" then
-    lines = ["Default gsh commands:"]
+    lines = ["Default Gsh commands:"]
     for comm in globals.command.indexes.sort
       lines.push("<b></b>  " + comm)
     end for
@@ -1098,7 +1103,7 @@ command["man"] = function(args)
 end function
 
 // Main functions
-init = function()
+init = function(isFirstRun = false)
   globals.HOST_SHELL = get_shell
   globals.CURRENT_PATH = HOST_SHELL.host_computer.current_path
   globals.CRYPTO = loadLibrary("crypto.so")
@@ -1108,18 +1113,33 @@ init = function()
 
   // Set up data files
   if not comp.File(DATA_PATH) then
+    isFirstRun = true
     print("First run detected, initializing...")
     print("Gsh directory created at <b>" + DATA_PATH)
-    print("Created <b>" + DATA_PATH + "/README.txt")
   end if
   comp.create_folder(parent_path(DATA_PATH), DATA_PATH.split("/")[-1])
   comp.touch(DATA_PATH, ".tmp")
   comp.touch(DATA_PATH, ".tmpsrc.src")
   comp.touch(DATA_PATH, ".gshrc")
 
+  // Populate .gshrc if first run
+  if isFirstRun then
+    cfgFile = comp.File(DATA_PATH + "/.gshrc")
+    lines = ["# This is the Gsh config file"]
+    lines.push("# Use one key=value pair per line to create environment variables")
+    lines.push("# These will be loaded every time Gsh runs")
+    lines.push("\n# The one special variable is 'GSH_INPUT_PROMPT'")
+    lines.push("#   Use it to customize the shell's prompt. It will not be loaded as a variable.")
+    lines.push("#   There are a couple variables available for use ONLY in GSH_INPUT_PROMPT. They are %USER% and %CURRENT_PATH%.")
+    lines.push("#   The default prompt is shown below, uncomment to customize it if you want.")
+    lines.push("\n# GSH_INPUT_PROMPT=" + globals.INPUT_PROMPT)
+    cfgFile.set_content(lines.join("\n"))
+  end if
+
   // Create README
   comp.touch(DATA_PATH, "README.txt")
   readme = comp.File(DATA_PATH + "/README.txt")
+  if isFirstRun then print("Created <b>" + DATA_PATH + "/README.txt")
   readmeLines = ["Grey Shell v0.1.0\n"]
   readmeLines.push("Create any user scripts you want inside this directory")
   readmeLines.push("If a file ending in .src is found, it will be built into a binary usable by Gsh")
@@ -1134,8 +1154,8 @@ init = function()
   readmeLines.push("Feel free to add them manually, or use the `export` command in Gsh")
   readme.set_content(readmeLines.join("\n"))
 
-  // Load env vars from .gshrc
-  loadEnv
+  // Load env vars and custom prompt from .gshrc
+  readConfigFile
 
   // Read in user scripts
   scriptsDir = comp.File(DATA_PATH)
@@ -1184,16 +1204,21 @@ init = function()
   print("Gsh ready")
 end function
 
-loadEnv = function()
+readConfigFile = function()
   cfgFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.gshrc")
   if not cfgFile then return
   for line in cfgFile.get_content.split("\n")
     if line == "" or line[0] == "#" then continue
     kv = line.split("=")
     if kv.len == 2 then
-      val = kv[1]
-      if val.indexOf(",") != null then val = val.split(",")
-      globals.ENV[kv[0]] = val
+      key = kv[0].trim
+      val = kv[1].trim
+      if key == "GSH_INPUT_PROMPT" then
+        globals.INPUT_PROMPT = kv[1]
+      else
+        if val.indexOf(",") != null then val = val.split(",")
+        globals.ENV[key] = val
+      end if
     end if
   end for
   print("Loaded environment variables from <b>.gshrc")
@@ -1288,12 +1313,20 @@ run = function(input)
   end for
 end function
 
+createInputStr = function(str)
+  dict = { "CURRENT_PATH": CURRENT_PATH, "USER": ENV.USER }
+  for key in dict.indexes
+    str = str.replace("%" + key + "%", dict[key])
+  end for
+  return "<b></b>" + str + "<b>"
+end function
+
 
 print("Gsh v0.1.1 by Pot")
 init
 
 while 1
-  inputStr = user_input("[" + CURRENT_PATH + "] > <b>")
+  inputStr = user_input(createInputStr(INPUT_PROMPT))
   if ["-h","--help","help"].indexOf(inputStr) != null then inputStr = "man"
   run(inputStr)
 end while
