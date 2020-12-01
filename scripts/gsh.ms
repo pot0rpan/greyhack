@@ -1280,9 +1280,9 @@ parseInputAndRun = function(input)
       // Session variable assignment
       ENV[comm.split("=")[0]] = comm.split("=")[1]
       print("Set variable for session")
-    else if comm[:2] == "./" and HOST_SHELL.host_computer.File(CURRENT_PATH + "/" + comm[2:]) then
-      file = HOST_SHELL.host_computer.File(CURRENT_PATH + "/" + comm)
-      if file and file.is_binary then HOST_SHELL.launch(CURRENT_PATH + "/" + comm, args.join(" "))
+    else if comm.len > 2 and comm[:2] == "./" and HOST_SHELL.host_computer.File(CURRENT_PATH + "/" + comm[2:]) then
+      file = HOST_SHELL.host_computer.File(CURRENT_PATH + "/" + comm[2:])
+      if file and file.is_binary then HOST_SHELL.launch(CURRENT_PATH + "/" + comm[2:], args.join(" "))
       stdin = ""
     else if USER_COMMANDS.indexOf(comm) != null then
       // User commands to allow overriding defaults ones
