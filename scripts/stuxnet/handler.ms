@@ -1,6 +1,6 @@
-ROOT_PASS = "mongoo"
+ROOT_PASS = "stuxn3t4lyf3"
 BOT_USER = "bot"
-BOT_PASS = "bot"
+BOT_PASS = "stuxn3t4lyyf333"
 STORAGE_DIR = "/root"
 BOTS_DIR_NAME = "bots"
 INFECTOR_SOURCE_NAME = "infector.src"
@@ -98,6 +98,9 @@ init = function()
   botsDir = rootShell.host_computer.File(STORAGE_DIR + "/" + BOTS_DIR_NAME)
   if not botsDir then exit
   botsDir.set_owner(BOT_USER, 1)
+  botsDir.chmod("u-wrx", 1)
+  botsDir.chmod("g-wrx", 1)
+  botsDir.chmod("o-wrx", 1)
   botsDir.chmod("u+r", 1)
 
   exit("Initialized")

@@ -1,10 +1,10 @@
 // 2 variables are available for use in server cmd file
-// SERVER refers to a root shell of the control server, useful for saving data
+// SERVER refers to a user shell of the control server, useful for saving data
 // HOST refers to the infected machine shell, and will be root if hidden password file is available
 
-SERVER_IP = "178.169.244.164"
+SERVER_IP = "167.10.251.246"
 SERVER_USER = "bot"
-SERVER_PASS = "bot"
+SERVER_PASS = "stuxn3t4lyyf333"
 
 SERVER_PORT = 22
 SERVER_STORAGE_DIR = "/root"
@@ -903,6 +903,7 @@ end function
 init = function()
   lshell = get_shell
   lcomputer = lshell.host_computer
+	if not lcomputer.File("/bin").has_permission("w") then exit("Please run as root")
 
   // Do nothing if passwd file has been created
   // Means bins have already been injected
