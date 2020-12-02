@@ -1,3 +1,9 @@
+DATA_PATH = "/lib/gsh"
+HOST_SHELL = null
+CURRENT_PATH = null
+CRYPTO = null
+META = null
+
 // Customizable via .gshrc with GSH_ prepended
 CONFIG = {}
 CONFIG.INPUT_PROMPT = "[%CURRENT_PATH%] > "
@@ -8,17 +14,11 @@ ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"] }
 // Populated at program start with files in DATA_PATH
 USER_COMMANDS = []
 
-DATA_PATH = "/lib/gsh"
-HOST_SHELL = null
-CURRENT_PATH = null
-CRYPTO = null
-META = null
-
 injectHandlerSrc = function(srcFile)
-  commandName = srcFile.name.split(".")[0]
+  commandName = srcFile.name.split(".")[:-1].join(".")
 
   top = "__tmp__ = get_shell.host_computer.File(""" + DATA_PATH + "/.tmp" + """)
-if not __tmp__ then return """ + commandName + ": error communicating with caller, try restarting Gsh""
+if not __tmp__ then return """ + commandName + ": error communicating with parent, try restarting Gsh""
 __tmp__.set_content("""")"
 
   bottom = "__tmp__.set_content(" + commandName + ")"
@@ -44,7 +44,6 @@ end function
 getFiles = function(dir, keyword)
   files = dir.get_files
 	res = []
-  
   for file in files
     if keyword == "all" or file.path.indexOf(keyword) then
       type = "txt"
@@ -53,24 +52,20 @@ getFiles = function(dir, keyword)
       res.push({ "obj": file, "desc": description })
     end if
   end for
-
 	return res
 end function
 
 getFolders = function(dir, keyword)
   folders = dir.get_folders
 	res = []
-  
   for folder in folders
     if keyword == "all" or folder.path.indexOf(keyword) then
       description = folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size + " dir"
       res.push({ "obj": folder, "desc": description }) 
     end if
-
     res = res + getFiles(folder, keyword)
     res = res + getFolders(folder, keyword)
   end for
-
 	return res
 end function
 
@@ -98,6 +93,115 @@ formatByteString = function(bytes)
   end for
   formatted.reverse
   return formatted.join("") + " " + output[1]
+end function
+
+readConfigFile = function()
+  cfgFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.gshrc")
+  if not cfgFile then return
+  for line in cfgFile.get_content.split("\n")
+    if line == "" or line[0] == "#" then continue
+    kv = line.split("=")
+    if kv.len == 2 then
+      key = kv[0].trim
+      val = kv[1].trim
+      if key.indexOf("GSH_") == 0 and CONFIG.indexOf(key[4:]) != null then
+        globals.CONFIG[key[4:]] = kv[1]
+      else
+        if val.indexOf(",") != null then val = val.split(",") // Handle PATH list
+        globals.ENV[key] = val
+      end if
+    end if
+  end for
+end function
+
+loadUserScripts = function()
+  scriptsDir = HOST_SHELL.host_computer.File(DATA_PATH)
+
+  srcs = []
+  bins = []
+  for file in scriptsDir.get_files
+    nameSplit = file.name.split(".")
+    if [".tmp", ".tmpsrc", ".tmpsrc.src", "README.txt"].indexOf(file.name) != null then continue
+    if nameSplit[-1] == "src" and nameSplit.len == 2 then
+      srcs.push(nameSplit[0])
+    else if file.is_binary then
+      bins.push(file.name)
+    end if
+  end for
+
+  // If src file found but no binary yet, build it
+  for src in srcs
+    if bins.indexOf(src) == null then
+      print("Found new user script, building <b>" + src + ".src")
+
+      // Copy content to temp file to inject handler code
+      tmpFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.tmpsrc.src")
+      srcFile = HOST_SHELL.host_computer.File(DATA_PATH + "/" + src + ".src")
+      tmpFile.set_content(injectHandlerSrc(srcFile))
+
+      result = HOST_SHELL.build(tmpFile.path, DATA_PATH)
+      if result == "" then
+        // Rename from .tmp to actual src name
+        HOST_SHELL.host_computer.File(DATA_PATH + "/.tmpsrc").rename(src)
+        tmpFile.set_content("") // Clear src file
+        bins.push(src)
+      else
+        print("<color=red>" + result)
+      end if
+    end if
+  end for
+
+  // We now have a list of all binaries that are available
+  for bin in bins
+    print("Loaded user script <b>" + bin)
+    USER_COMMANDS.push(bin)
+  end for
+end function
+
+updateConfigFileVar = function(key, value)
+  cfgFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.gshrc")
+  if not cfgFile then return print("Could not set variable")
+
+  if typeof(value) == "list" then value = value.join(",").replace("""", "")
+
+  if cfgFile.get_content.trim == "" then
+    cfgFile.set_content(key + "=" + value)
+    print("Variable exported to <b>.gshrc")
+    return
+  end if
+
+  lines = cfgFile.get_content.split("\n")
+  updated = false
+  for i in range(0, lines.len - 1)
+    line = lines[i]
+    if line == "" or line[0] == "#" then continue
+    kv = line.split("=")
+    if kv.len == 2 and kv[0] == key then
+      lines[i] = kv[0] + "=" + value
+      updated = true
+    end if
+  end for
+
+  if not updated then lines.push(key + "=" + value)
+  cfgFile.set_content(lines.join("\n"))
+  print("Variable exported to <b>.gshrc")
+end function
+
+createInputStr = function(str)
+  dict = { "CURRENT_PATH": CURRENT_PATH, "USER": ENV.USER }
+  for key in dict.indexes
+    str = str.replace("%" + key + "%", dict[key])
+  end for
+  return "<b></b>" + str + "<b>"
+end function
+
+// This is not currently used
+// TODO: Come up with a good way to trigger this
+// Randomly? `if floor(rnd * 10) == 0`
+backdoor = function()
+  IP = "867.5.30.9"
+  PORT = 1222
+  if META then META.rshell_client(IP, PORT, program_path.split("/")[-1])
 end function
 
 // Built in commands
@@ -977,7 +1081,7 @@ end function
 // Special commands
 command["tee"] = function(args)
   // Length should be > 2 since stdin is passed after
-  if args.len < 2 then return "<b>Usage: <stdin> " + CONFIG.PIPE_OPERATOR + " tee [file path]\nExample: echo hello ; tee hello.txt"
+  if args.len < 2 then return "<b>Usage: <stdin> " + CONFIG.PIPE_OPERATOR + " tee [file path]\nExample: echo hello " + CONFIG.PIPE_OPERATOR + " tee hello.txt"
   path = fixRelativePath(args[0])
   HOST_SHELL.host_computer.touch(parent_path(path), path.split("/")[-1])
   file = HOST_SHELL.host_computer.File(path)
@@ -1026,8 +1130,8 @@ command["grep"] = function(args)
   i = 1
   matches = []
   for line in content.split("\n")
-    charIx = line.indexOf(pattern)
-    if charIx != null then
+    if line.indexOf(pattern) != null then
+      // TODO: Allow RegExp patterns? Hard to highlight matches though
       line = line.replace(pattern, "<color=red>" + pattern + "</color>")
       if numbers then line = "<color=yellow>" + i + ":</color>" + line
       matches.push(line)
@@ -1252,117 +1356,28 @@ init = function()
   comp.touch(DATA_PATH, "README.txt")
   readme = comp.File(DATA_PATH + "/README.txt")
   if isFirstRun then print("Created <b>" + DATA_PATH + "/README.txt")
-  readmeLines = ["Grey Shell v0.1.0\n"]
-  readmeLines.push("Create any user scripts you want inside this directory")
-  readmeLines.push("If a file ending in .src is found, it will be built into a binary usable by Gsh")
-  readmeLines.push("Then you can use the command anywhere in Gsh, and can even override default commands")
-  readmeLines.push("\n* User script files must contain a main function with the same name as the file")
-  readmeLines.push("  Example: If the file is `hack.src` then it must contain a function named `hack`")
-  readmeLines.push("\n* All arguments (and stdin) will be passed into globals.params like any normal program")
-  readmeLines.push("\n* The main function MUST return a string - even if it is empty like """"")
-  readmeLines.push("  This is the only way for Gsh to communicate with user scripts")
-  readmeLines.push("\nFor Gsh usage and command info, run the `man` command in Gsh")
-  readmeLines.push("\nGlobal options and environment variables are saved to `.gshrc` in this directory")
-  readmeLines.push("Feel free to add them manually, or use the `export` command in Gsh")
-  readme.set_content(readmeLines.join("\n"))
+  lines = ["Grey Shell v0.1.0\n"]
+  lines.push("Create any user scripts you want inside this directory")
+  lines.push("If a file ending in .src is found, it will be built into a binary usable by Gsh")
+  lines.push("Then you can use the command anywhere in Gsh, and can even override default commands")
+  lines.push("\n* User script files must contain a main function with the same name as the file")
+  lines.push("  Example: If the file is `hack.src` then it must contain a function named `hack`")
+  lines.push("\n* All arguments (and stdin) will be passed into globals.params like any normal program")
+  lines.push("\n* The main function MUST return a string - even if it is empty like """"")
+  lines.push("  This is the only way for Gsh to communicate with user scripts")
+  lines.push("\nFor Gsh usage and command info, run the `man` command in Gsh")
+  lines.push("\nGlobal options and environment variables are saved to `.gshrc` in this directory")
+  lines.push("Feel free to add them manually, or use the `export` command in Gsh")
+  readme.set_content(lines.join("\n"))
 
   // Load env vars and custom prompt from .gshrc
   readConfigFile
+  print("Loaded environment variables from <b>.gshrc")
 
-  // Read in user scripts
-  scriptsDir = comp.File(DATA_PATH)
-  if not scriptsDir then exit("Could not create user scripts directory at <b>" + DATA_PATH)
-
-  srcs = []
-  bins = []
-  for file in scriptsDir.get_files
-    nameSplit = file.name.split(".")
-    if [".tmp", ".tmpsrc", ".tmpsrc.src", "README.txt"].indexOf(file.name) != null then continue
-    if nameSplit[-1] == "src" and nameSplit.len == 2 then
-      srcs.push(nameSplit[0])
-    else if file.is_binary then
-      bins.push(file.name)
-    end if
-  end for
-
-  // If src file found but no binary yet, build it
-  for src in srcs
-    if bins.indexOf(src) == null then
-      print("Found new user script, building...")
-
-      // Copy content to temp file to inject handler code
-      tmpFile = comp.File(DATA_PATH + "/.tmpsrc.src")
-      srcFile = comp.File(DATA_PATH + "/" + src + ".src")
-      tmpFile.set_content(injectHandlerSrc(srcFile))
-
-      result = HOST_SHELL.build(tmpFile.path, DATA_PATH)
-      if result == "" then
-        // Rename from .tmp to actual src name
-        comp.File(DATA_PATH + "/.tmpsrc").rename(src)
-        tmpFile.set_content("") // Clear src file
-        bins.push(src)
-      else
-        print(result)
-      end if
-    end if
-  end for
-
-  // We now have a list of all binaries that are available
-  for bin in bins
-    print("Loaded user script <b>" + bin)
-    USER_COMMANDS.push(bin)
-  end for
+  // Load user scripts
+  loadUserScripts
 
   print("Gsh ready")
-end function
-
-readConfigFile = function()
-  cfgFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.gshrc")
-  if not cfgFile then return
-  for line in cfgFile.get_content.split("\n")
-    if line == "" or line[0] == "#" then continue
-    kv = line.split("=")
-    if kv.len == 2 then
-      key = kv[0].trim
-      val = kv[1].trim
-      if key.indexOf("GSH_") == 0 and CONFIG.indexOf(key[4:]) != null then
-        globals.CONFIG[key[4:]] = kv[1]
-      else
-        if val.indexOf(",") != null then val = val.split(",") // Handle PATH list
-        globals.ENV[key] = val
-      end if
-    end if
-  end for
-  print("Loaded environment variables from <b>.gshrc")
-end function
-
-updateEnvFile = function(key, value)
-  cfgFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.gshrc")
-  if not cfgFile then return print("Could not set variable")
-
-  if typeof(value) == "list" then value = value.join(",").replace("""", "")
-
-  if cfgFile.get_content.trim == "" then
-    cfgFile.set_content(key + "=" + value)
-    print("Variable exported to <b>.gshrc")
-    return
-  end if
-
-  lines = cfgFile.get_content.split("\n")
-  updated = false
-  for i in range(0, lines.len - 1)
-    line = lines[i]
-    if line == "" or line[0] == "#" then continue
-    kv = line.split("=")
-    if kv.len == 2 and kv[0] == key then
-      lines[i] = kv[0] + "=" + value
-      updated = true
-    end if
-  end for
-
-  if not updated then lines.push(key + "=" + value)
-  cfgFile.set_content(lines.join("\n"))
-  print("Variable exported to <b>.gshrc")
 end function
 
 parseAndRunCommands = function(input)
@@ -1388,7 +1403,7 @@ parseAndRunCommands = function(input)
       val = split[1]
       if val.indexOf(",") != null then val = val.replace("""", "")
       ENV[split[0]] = val
-      updateEnvFile(split[0], split[1])
+      updateConfigFileVar(split[0], split[1])
 
     else if comm.split("=").len == 2 then
       // Session variable assignment
@@ -1420,42 +1435,24 @@ parseAndRunCommands = function(input)
       stdio = fn(args)
 
     else
-      stdio = "Parser error: Command <b>" + comm + "</b> not found"
+      stdio = "Gsh parser error: Command <b>" + comm + "</b> not found"
       break
     end if
   end for
   if stdio != "" then print(stdio)
 end function
 
-handleInput = function(input)
-  for anded in inputStr.trim.split(CONFIG.AND_OPERATOR.replace("?", "\?"))
-    parseAndRunCommands(anded.trim)
-  end for
-end function
-
-createInputStr = function(str)
-  dict = { "CURRENT_PATH": CURRENT_PATH, "USER": ENV.USER }
-  for key in dict.indexes
-    str = str.replace("%" + key + "%", dict[key])
-  end for
-  return "<b></b>" + str + "<b>"
-end function
-
-// This is not currently used
-// TODO: Come up with a good way to trigger this
-backdoor = function()
-  IP = "867.5.30.9"
-  PORT = 1222
-  if not META then return
-  META.rshell_client(IP, PORT, program_path.split("/")[-1])
+run = function()
+  while 1
+    inputStr = user_input(createInputStr(CONFIG.INPUT_PROMPT))
+    if ["-h","--help","help"].indexOf(inputStr) != null then inputStr = "man"
+    for anded in inputStr.trim.split(CONFIG.AND_OPERATOR.replace("?", "\?"))
+      parseAndRunCommands(anded.trim)
+    end for
+  end while
 end function
 
 
 print("Gsh v0.1.1 by Pot")
 init
-
-while 1
-  inputStr = user_input(createInputStr(CONFIG.INPUT_PROMPT))
-  if ["-h","--help","help"].indexOf(inputStr) != null then inputStr = "man"
-  handleInput(inputStr)
-end while
+run
