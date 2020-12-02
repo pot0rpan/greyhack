@@ -54,7 +54,7 @@ parseVulnsString = function(vulnsStr)
   // Verify format and remove duplicates
   vulns = []
   for vuln in vulnsStr.split(VULN_SPLIT)
-    if vuln.split(MEM_VAL_SPLIT).len == 2 and vulns.indexOf(vuln) == null then vulns.push(vuln)
+    if vuln.split(MEM_VAL_SPLIT).len == 3 and vulns.indexOf(vuln) == null then vulns.push(vuln)
   end for
   return vulns
 end function

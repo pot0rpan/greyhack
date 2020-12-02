@@ -6,8 +6,14 @@ SERVER_HANDLER_PATH = "/root/handler"
 LIB_NAME_VERSION_SPLIT = "_v"
 VULN_SPLIT = "::"
 MEM_VAL_SPLIT = ":"
+UNKNOWN_VALUE = "unknown"
 
 LIB_NAMES = ["kernel_router","kernel_module","init","net","libssh","libhttp","libftp","libsmtp","libsql","crypto","metaxploit"]
+
+validateMemory = function(mem)
+  if mem.indexOf("0x") == 0 then return true
+  return false
+end function
 
 exitHelp = function()
   print("\nSearchSploit is a shared vulnerability database for all players.")
@@ -15,7 +21,7 @@ exitHelp = function()
   print("Simply run `<b>searchsploit upload</b>` for an interactive upload wizard.")
   print("Current supported upload formats are:")
   print("<b> </b>Microx v2 file format")
-  print("<b> </b>memory" + MEM_VAL_SPLIT + "value")
+  print("<b> </b>memory" + MEM_VAL_SPLIT + "value[:type?]")
 
   print("\nUsage:")
   print("<b> </b>searchsploit term1 [term2] … [termN]")
@@ -78,9 +84,9 @@ printLibFiles = function(libs)
 end function
 
 printLibVulns = function(vulns)
-  out = ["MEMORY VALUE"]
+  out = ["MEMORY VALUE TYPE"]
   for vuln in vulns
-    out.push(vuln.mem + " " + vuln.val)
+    out.push([vuln.mem, vuln.val, vuln.type].join(" "))
   end for
   print("\n" + format_columns(out.join("\n")))
 end function
@@ -90,30 +96,60 @@ parseVulns = function(file)
     print("File is empty")
     return []
   end if
-  if file.content.split("::")[0] == "exploit" then return parseMicroxVulns(file)
-  if file.content.split("\n")[0].split(MEM_VAL_SPLIT).len != 2 then
-    print("Invalid file format")
-    return []
+
+  vulns = parseMicroxVulns(file)
+  if vulns == null then
+    vulns = []
+    if file.content.split("\n")[0].split(MEM_VAL_SPLIT).len > 1 then
+      for line in file.content.split("\n")
+        split = line.split(MEM_VAL_SPLIT)
+        if split.len > 1 and validateMemory(split[0]) then
+          vuln = { "mem": split[0], "val": split[1], "type": UNKNOWN_VALUE }
+          if split.len > 2 then vuln.type = split[2].lower
+          vulns.push(vuln)
+        end if
+      end for
+    else
+      print("Invalid file format")
+      return []
+    end if
   end if
 
-  vulns = []
-  for line in file.content.split("\n")
-    split = line.split(MEM_VAL_SPLIT)
-    if split.len == 2 then
-      vulns.push({ "mem": split[0], "val": split[1] })
-    end if
-  end for
   return vulns
 end function
 
-parseMicroxVulns = function(file)
+parseMicroxVulns = function(exploitLibFile)
+  if exploitLibFile.content.split("::")[0] != "exploit" then return null
   print("Microx format detected")
+
+  // Taken from Microx v2.3 -------------------
+  // Edited to remove and sanitize necessary data
   vulns = []
-  for entry in file.content.split("exploit::")
-    if entry == "" then continue // First loop will be empty
-    split = entry.split("string::")
-    vulns.push({ "mem": split[0].split("::")[-1].trim, "val": split[1].split("\n")[0] })
-  end for
+	vuln = false
+	lines = exploitLibFile.content.split("\n")
+	
+	for line in lines
+		if line.len == 0 then continue
+		colsUntrimmed = line.split("::")
+		cols = []
+		for col in colsUntrimmed
+			cols.push(col.trim)
+		end for
+		if cols.len < 2 then continue
+		if cols[0] == "exploit" then
+			if vuln and [vuln.mem,vuln.val].indexOf(UNKNOWN_VALUE) == null then vulns.push(vuln)
+			vuln = { "type": cols[1].lower, "mem": UNKNOWN_VALUE, "val": UNKNOWN_VALUE }
+		else if cols[0] == "memory" and validateMemory(cols[1]) then
+			vuln.mem = cols[1]
+		else if cols[0] == "string" then 
+      vuln.val = cols[1]
+    else if cols[0] == "type" then
+      vuln.type = cols[1].lower
+		end if
+	end for
+	if vuln and [vuln.mem,vuln.val].indexOf(UNKNOWN_VALUE) == null then vulns.push(vuln)
+  // ------------------------------------------
+
   return vulns
 end function
 
@@ -150,7 +186,7 @@ end function
 buildVulnsString = function(vulns)
   _vulns = []
   for vuln in vulns
-    _vulns.push(vuln.mem + MEM_VAL_SPLIT + vuln.val)
+    _vulns.push([vuln.mem, vuln.val, vuln.type].join(MEM_VAL_SPLIT))
   end for
   return _vulns.join(VULN_SPLIT)
 end function
@@ -259,12 +295,12 @@ end function
 
 addLibFile = function(name, version, vulns)
   args = ["CREATE", name, version, buildVulnsString(vulns)].join(" ")
-  _server.launch(SERVER_HANDLER_PATH, args)
+  print(_server.launch(SERVER_HANDLER_PATH, args))
 end function
 
 appendLibVulns = function(name, version, vulns)
   args = ["UPDATE", name, version, buildVulnsString(vulns)].join(" ")
-  _server.launch(SERVER_HANDLER_PATH, args)
+  print(_server.launch(SERVER_HANDLER_PATH, args))
 end function
 
 
