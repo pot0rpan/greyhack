@@ -73,7 +73,7 @@ end function
 userInputStr = function(section, ip, lan, perms)
   sectionStr = _blue("(" + section.lower + ")")
   if not (ip and lan) then
-    lan = HOST_SHELL.host_computer.lan_ip
+    lan = HOST_SHELL.host_computer.local_ip
   end if
   if ip then
     ip = _red(ip)
@@ -343,6 +343,7 @@ end function
 
 authorize = function()
   _pass = "fucktrump"
+  if params.indexOf(_pass + current_date.split(" ")[1][:2]) != null then return
   input = user_input(_white(_bold("> ")))
   // Add hour to pass, if 23:04 then pass is "fucktrump23"
   pass = _pass + current_date.split(" ")[1][:2]
@@ -396,9 +397,9 @@ loadVulns = function(metaLib)
     metaVersion = getMetaVersion
     if not metaVersion then return null
     vulnsFile = HOST_SHELL.host_computer.File("/root/stuxvulns/" + metaVersion + "/" + key)
-    if not vulnsFile or not vulnsFile.content.len then return null
+    if not vulnsFile or not vulnsFile.get_content.len then return null
     vulns = []
-    for line in vulnsFile.content.split("\n")
+    for line in vulnsFile.get_content.split("\n")
       split = line.split("::")
       if split.len != 2 then continue
       vulns.push({ "mem": split[0], "val": split[1] })
@@ -453,30 +454,15 @@ decipher = function(str)
   if res then
     out = split[0] + ":" + res
     hr = createHr(out.len)
-    print(hr + out + hr)
+    print(hr + _white(out) + hr)
   else
     error("Could not decipher")
   end if
 end function
 
+
 nmap = function(ip, hubLans)
-  hub = get_router(ip)
-  type = "router"
-  if not hub then
-    hub = get_switch(ip)
-    type = "switch"
-  end if
-  if not hub then return error("Could not connect to " + ip)
-
-  netSession = null
-  if meta then netSession = meta.net_use(ip)
-
-  routerLib = { "version": "unknown"}
-  if netSession and netSession.dump_lib then routerLib = netSession.dump_lib
-  portsStrs = ["0 X X " + type + " " + routerLib.version + " " + hub.local_ip]
-  
-  for port in hub.used_ports
-    if not port then continue
+  buildPortStr = function(hub, port, lan)
     num = port.port_number
     status = "X"
     if port.is_closed then status = "-"
@@ -485,13 +471,26 @@ nmap = function(ip, hubLans)
     service = info[0]
     version = info[1]
     forwarded = "X"
-
     forwardedPort = hub.ping_port(port.port_number)
-    if forwardedPort.is_closed then
+    if not forwardedPort or forwardedPort.is_closed then
       forwarded = "-"
     end if
+    return num + " " + forwarded + " " + status + " " + service + " " + version + " " + lan
+  end function
 
-    portsStrs.push(num + " " + forwarded + " " + status + " " + service + " " + version + " " + lan)
+  hub = get_router(ip)
+  type = "router"
+  if not hub then
+    hub = get_switch(ip)
+    type = "switch"
+  end if
+  if not hub then return error("Could not connect to " + ip)
+
+  portsStrs = ["0 X X " + type + " " + hub.kernel_version + " " + hub.local_ip]
+  
+  for port in hub.used_ports
+    if not port then continue
+    portsStrs.push(buildPortStr(hub, port, port.get_lan_ip))
   end for
 
   topScan = false
@@ -505,27 +504,10 @@ nmap = function(ip, hubLans)
     if localIp == hub.local_ip then continue
     if ports and typeof(ports) == "list" then
       for port in ports
-        num = port.port_number
-        status = "X"
-        if port.is_closed then status = "-"
-        lan = localIp
-        info = hub.port_info(port).split(" ")
-        service = info[0]
-        version = info[1]
-        forwarded = "X"
-
-        forwardedPort = hub.ping_port(port.port_number)
-        if not forwardedPort then
-          forwarded = "-"
-        else if forwardedPort.is_closed then
-          forwarded = "-"
-        end if
-
-        if topScan then portsStrs.push(num + " " + forwarded + " " + status + " " + service + " " + version + " " + lan)
-        if (ip == get_router.public_ip or ip == get_router.local_ip) and port.port_number == 8080 and hubLans.indexOf(lan) == null then
-          print(_white("In local network, recursively scanning subnet at " + _bold(lan)))
-          hubLans.push(lan)
-          nmap(lan, hubLans)
+        if topScan then portsStrs.push(buildPortStr(hub, port, localIp))
+        if (ip == get_router.public_ip or ip == get_router.local_ip) and port.port_number == 8080 and hubLans.indexOf(localIp) == null then
+          hubLans.push(localIp)
+          nmap(localIp, hubLans)
         end if
       end for
     else
@@ -540,14 +522,19 @@ nmap = function(ip, hubLans)
     print(_blue(_bold("Public IP: " + ip + "  Private IP: " + hub.local_ip)))
     print(_grey(whois(ip)))
   else
-    print(_blue(_bold("Private IP: " + hub.local_ip)))
+    print(_blue(_bold("Router/Switch Private IP: " + hub.local_ip)))
   end if
   if hub.essid_name then
-    print(_white(_bold(hub.essid_name)) + _grey(" (" + hub.bssid_name + ")"))
+    print(_grey(_bold(hub.essid_name) + " (" + hub.bssid_name + ")"))
+  end if
+  if hub.firewall_rules.len then
+    print(_red("Firewall Detected:"))
+    heading = "ACTION PORT SOURCE DEST\n"
+    print(_grey(format_columns(heading + hub.firewall_rules.join("\n"))))
   end if
 
   heading = "PORT FORWARDED OPEN SERVICE VERSION LAN\n"
-  print("\n" + _white(format_columns(heading + portsStrs.join("\n"))))
+  print(_white(format_columns(heading + portsStrs.join("\n"))))
 end function
 
 ifconfig = function()
@@ -643,14 +630,17 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
         end if
       end if
 
+      // Firewall disable success
+      if res == 1 then break
+
       if res then
         obj = { "res": res, "type": typeof(res), "mem": vuln.mem, "val": vuln.val, "metaLib": metaLib, "port": port, "ip": ip, "lan": lan, "perms": guessPerms(res) }
 
         // Fix LAN
         if typeof(obj.res) == "computer" then
-          obj.lan = obj.res.lan_ip
+          obj.lan = obj.res.local_ip
         else if typeof(obj.res) == "shell" then
-          obj.lan = obj.res.host_computer.lan_ip
+          obj.lan = obj.res.host_computer.local_ip
         else if is_lan_ip(lan) then
           // Shell will always be the router, not the lan
           // Router should also have /lib/kernel_router.so
@@ -744,7 +734,7 @@ loot = function(ip, routerOnly = true)
     for found in allFiles
       file = found.obj
       if fileNames.indexOf(file.name) != null and not file.is_binary and file.has_permission("r") then
-        for line in file.content.split("\n")
+        for line in file.get_content.split("\n")
           if line.len and line.indexOf(":") != null then creds.push(line)
         end for
       end if
@@ -787,7 +777,7 @@ loot = function(ip, routerOnly = true)
         continue
       end if
 
-      res = dumpFile.set_content(dumpFile.content + "\n" + _creds.join("\n"))
+      res = dumpFile.set_content(dumpFile.get_content + "\n" + _creds.join("\n"))
       if res == 1 then
         print(_white("Appended " + _creds.len +" accounts to file at " + savePath))
       else
@@ -836,7 +826,7 @@ findMachines = function(numOrPath)
       error("Could not load file")
       return {}
     end if
-    for line in file.content.split("\n")
+    for line in file.get_content.split("\n")
       if is_valid_ip(resolveIp(line.trim)) then ips.push(resolveIp(line.trim))
     end for
   end if
@@ -885,7 +875,7 @@ findMachines = function(numOrPath)
 
         if types[type].hasIndex("content") and not file.is_binary then
           // Check file contents
-          if file.has_permission("r") and typeof(file.content) == "string" and file.content.indexOf(types[type].content) != null then
+          if file.has_permission("r") and typeof(file.get_content) == "string" and file.get_content.indexOf(types[type].get_content) != null then
             types[type].found.push(ip)
             foundMachine = true
           end if
@@ -926,7 +916,7 @@ findMachines = function(numOrPath)
         continue
       end if
 
-      res = dumpFile.set_content(removeDuplicateStrs(dumpFile.content.split("\n") + found).join("\n"))
+      res = dumpFile.set_content(removeDuplicateStrs(dumpFile.get_content.split("\n") + found).join("\n"))
       if res == 1 then
         print(_white("Appended " + found.len +" IPs to file at " + savePath))
       else
@@ -1013,6 +1003,27 @@ getUserInput = function(section, ip, lan, perms)
   command = parseReuseCommand(user_input(userInputStr(section, ip, lan, perms)))
   appendCommandHistory(section, command)
   return command
+end function
+
+rshell = function(args)
+  shells = meta.rshell_server
+  if typeof(shells) == "string" then return error(shells.split(":")[-1].trim)
+  if typeof(args.to_int) == "number" and shells.hasIndex(args.to_int - 1) then
+    shell = shells[args.to_int - 1]
+    comp = shell.host_computer
+    use({ "type": "shell", "res": shell, "ip": comp.public_ip, "lan": comp.local_ip, "perms": guessPerms(comp) })
+  else if shells.len then
+    strs = ["ID IP LAN"]
+    i = 1
+    while i <= shells.len
+      strs.push(i + " " + shells[i - 1].host_computer.public_ip + " " + shells[i - 1].host_computer.local_ip)
+      i = i + 1
+    end while
+    print("\n" + _white("Available shells:"))
+    print(_white(format_columns(strs.join("\n"))))
+  else
+    error("No shells available")
+  end if
 end function
 
 // Loops and handlers
@@ -1103,8 +1114,10 @@ runMain = function(command)
       split = args.split(" ")
       if split.len == 3 then
         remoteShell = HOST_SHELL.connect_service(split[2], 22, split[0], split[1])
-        if remoteShell then use({ "type": "shell", "res": remoteShell, "ip": split[2], "lan": remoteShell.host_computer.lan_ip, "perms": split[0] })
+        if remoteShell then use({ "type": "shell", "res": remoteShell, "ip": split[2], "lan": remoteShell.host_computer.local_ip, "perms": split[0] })
       end if
+    else if comm == "rshell" then
+      rshell(args)
     else if command and resolveIp(command) then
       runRemote(command)
     end if
@@ -1374,6 +1387,8 @@ handleComputerCommands = function(comp, comm, args = "")
     zipBomb(comp)
   else if comm == "spy" then
     spy(comp, args.to_int)
+  else if comm == "backdoor" then
+    addBackdoorUser(comp)
   else
     handled = false
   end if
@@ -1421,8 +1436,8 @@ cat = function(rootDir, args)
     else if not foundFile.has_permission("r") then
       error("Permission denied")
     else
-      hr = createHr(max(getLongestStr(foundFile.content.split("\n")).len, 8))
-      print(hr + _white(foundFile.content) + hr)
+      hr = createHr(max(getLongestStr(foundFile.get_content.split("\n")).len, 8))
+      print(hr + _white(foundFile.get_content) + hr)
     end if
   else
     error("File not found")
@@ -1504,7 +1519,7 @@ editFile = function(rootDir, path)
       choice = user_input("[1] Append\n[2] Overwrite\n>")
       if choice == "1" then
         newContent = user_input(_white("Append > "))
-        res = foundFile.set_content(foundFile.content + "\n" + newContent)
+        res = foundFile.set_content(foundFile.get_content + "\n" + newContent)
         if res == 1 then
           print(_white("Appended file"))
         else
@@ -1543,8 +1558,8 @@ copyFile = function(rootDir, args)
       hostFile = comp.File(hostPath)
       if not hostFile then return error("Can't create file at " + hostPath)
 
-      content = foundFile.content
-      if hostFile.content then content = hostFile.content + "\n" + content
+      content = foundFile.get_content
+      if hostFile.get_content then content = hostFile.get_content + "\n" + content
       res = hostFile.set_content(content)
       if res == 1 then
         print(_white("File copied to host machine"))
@@ -1587,7 +1602,7 @@ dump = function(rootDir, saveToFile = false)
     for found in foundFiles
       file = found.obj
       if file.name == q and not file.is_binary and file.has_permission("r") then
-        for line in file.content.split("\n")
+        for line in file.get_content.split("\n")
           if line.len and line.indexOf(":") != null then creds.push(line)
         end for
       end if
@@ -1609,7 +1624,7 @@ dump = function(rootDir, saveToFile = false)
     dumpFile = comp.File(savePath)
     if not file then return error("Could not load file at " + _bold(savePath))
 
-    res = dumpFile.set_content(dumpFile.content + hr + creds.join("\n"))
+    res = dumpFile.set_content(dumpFile.get_content + hr + creds.join("\n"))
     if res == 1 then
       print(_white("Appended to file at " + _bold(savePath)))
     else
@@ -1745,11 +1760,13 @@ addUser = function(comp, args)
   res = comp.create_user(split[0], split[1])
   if res == 1 then
     print(_white("Created user " + _bold(split[0])))
+    return 1
   else if typeof(res) == "string" then
     error(res)
   else
     error("Could not create user")
   end if
+  return 0
 end function
 
 printGroups = function(comp, user)
@@ -1758,6 +1775,53 @@ printGroups = function(comp, user)
   groupStr = groups.join(", ")
   hr = createHr(groupStr.len)
   print(hr + _white(groupStr) + hr)
+end function
+
+addBackdoorUser = function(comp)
+  addUserRes = comp.create_user("stux", "stux")
+  if addUserRes == 1 then
+    print(_white("Created new user " + _bold("stux:stux")))
+
+    original = { "owner": "guest", "group": "guest" }
+    if comp.File("/home/guest") then
+      original.owner = comp.File("/home/guest").owner
+      original.group = comp.File("/home/guest").group
+    end if
+    if comp.File("/home/stux").move("/home", "guest") == 1 then
+      print(_white("Hid new user home directory"))
+      comp.File("/home/guest").set_owner(original.owner, 1)
+      comp.File("/home/guest").set_group(original.group, 1)
+    else
+      error("Could not hide new user home directory")
+    end if
+
+    if comp.create_group("stux", "root") == 1 then
+      print(_white("Added user to root group"))
+      sudo = comp.File("/bin/sudo")
+      if sudo and sudo.chmod("o+x") == "" then print(_white("Added o+x perms for /bin/sudo"))
+    else
+      error("Could not add user to root group")
+    end if
+
+    // /etc/passwd gets created and updated when user is added
+    // Get root pass, and remove new user
+    passwd = comp.File("/etc/passwd")
+    if passwd then
+      lines = []
+      for line in passwd.get_content.split("\n")
+        if line.indexOf("root") == 0 then print(_white("Found root hash:\n" + _grey(line)))
+        if line.indexOf("stux") != 0 then lines.push(line)
+      end for
+      passwd.set_content(lines.join("\n"))
+      print(_white("Removed new user from /etc/passwd"))
+    end if
+    print(_white("Backdoor complete"))
+  else if typeof(addUserRes) == "string" and addUserRes.indexOf("already exists") != null then
+    print(_white("Backdoor user already exists"))
+    if comp.groups("stux").indexOf("root") != null then print(_white("User already in root group"))
+  else
+    error("Backdoor failed, could not create hidden user")
+  end if
 end function
 
 // Shell commands
@@ -1828,7 +1892,7 @@ nukeMachine = function(file)
   count = 0
   if user_input(_red(_bold("Hit enter to confirm"))).len != 0 then return
   for p in paths
-    print(_white("Deleting " + _bold(p)))
+    print(_white("Deleting " + _bold(p) + "..."))
     count = count + deleteFile(file, p)
   end for
   if count then
@@ -1901,6 +1965,22 @@ zipBomb = function(comp)
   end for
 end function
 
+runProxy = function(args)
+  proxy = HOST_SHELL.connect_service(PROXY_IP, 22, PROXY_USER, PROXY_PASS)
+  if not proxy then return error("Could not connect to proxy server")
+
+  // Upload tools if not already available
+  tools = ["/root/stux", "/lib/metaxploit.so", "/lib/crypto.so"]
+  for tool in tools
+    if not proxy.host_computer.File(tool) then HOST_SHELL.scp(tool, parent_path(tool), proxy)
+  end for
+
+  // Run new stux instance on poxy machine
+  print(_white("Connected to proxy"))
+  args = "fucktrump" + current_date.split(" ")[1][:2] + " " + args
+  proxy.launch("/root/stux", args)
+end function
+
 
 PROGRAM_NAME = "stux"
 HISTORY = []
@@ -1909,13 +1989,17 @@ VULNS = {}
 LAST_SESSION = null
 HOST_SHELL = get_shell
 
+PROXY_IP = "109.221.2.246"
+PROXY_USER = "root"
+PROXY_PASS = "Hicked"
+
 UNIVERSAL_COMMANDS = [{ "title": "Universal Commands:" }]
 UNIVERSAL_COMMANDS.push({ "title": "clear", "desc": "Clear the terminal" })
 UNIVERSAL_COMMANDS.push({ "title": "md5 [string]", "desc": "Create MD5 hash of provided string" })
 UNIVERSAL_COMMANDS.push({ "title": "decipher [user:hash]", "desc": "Decipher provided MD5 hash" })
 UNIVERSAL_COMMANDS.push({ "title": "ifconfig", "desc": "Show local connection info" })
 UNIVERSAL_COMMANDS.push({ "title": "history [clear?]", "desc": "Show or clear command history" })
-UNIVERSAL_COMMANDS.push({ "title": "![!...]", "desc": "Reuse a previous command from history" })
+UNIVERSAL_COMMANDS.push({ "title": "![!...]", "desc": "Poor substitute for the up arrow key" })
 
 MAIN_COMMANDS = [{ "title": "Main Commands:" }]
 MAIN_COMMANDS.push({ "title": "banner", "desc": "Show header and metaxploit version" })
@@ -1928,6 +2012,7 @@ MAIN_COMMANDS.push({ "title": "resume [sess id?]", "desc": "Resume specific or m
 MAIN_COMMANDS.push({ "title": "heist [num IPs]", "desc": "Steal credentials from random IPs" })
 MAIN_COMMANDS.push({ "title": "find [num IPs or list path]", "desc": "Loop through IPs to find interesting machines" })
 MAIN_COMMANDS.push({ "title": "ssh [user] [pass] [IP]", "desc": "Get shell on remote machine" })
+MAIN_COMMANDS.push({ "title": "rshell [shell id?]", "desc": "Show or use available reverse shells" })
 
 REMOTE_COMMANDS = [{ "title": "Remote Commands:" }]
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
@@ -1972,6 +2057,7 @@ COMP_COMMANDS.push({ "title": "unhide", "desc": "Restore hidden file system (ROO
 COMP_COMMANDS.push({ "title": "zipbomb", "desc": "Create tons of files in /root and users' desktop (ROOT)" })
 COMP_COMMANDS.push({ "title": "dos [seconds]", "desc": "Kill all processes on target for set time (ROOT)" })
 COMP_COMMANDS.push({ "title": "spy [seconds]", "desc": "Show player actions in real time" })
+COMP_COMMANDS.push({ "title": "backdoor", "desc": "Add hidden user to root group for future use (ROOT)" })
 
 SHELL_COMMANDS = [{ "title": "Shell Commands:" }]
 SHELL_COMMANDS.push({ "title": "run [file] [args?]", "desc": "Run a binary program" })
@@ -1988,13 +2074,22 @@ authorize
 
 commandAndArgs = ""
 if params.len > 0 then
-  // Remove -s or --save if provided
+  // Remove optional args and pass if provided and populate history
   _params = []
   for p in params
-    if ["-s", "--save"].indexOf(p) == null then _params.push(p)
+    if ["-s", "--save", "-p", "--proxy"].indexOf(p) == null and p.indexOf("fucktrump") == null then _params.push(p)
   end for
-  commandAndArgs = _params.join(" ")
-  appendCommandHistory("Main", commandAndArgs)
+  if _params.len then appendCommandHistory("Main", _params.join(" "))
+
+  // Run remotely if credentials provided
+  if isAParam("-p") or isAParam("--proxy") then
+    __params = []
+    for p in params
+      if ["-p", "--proxy"].indexOf(p) == null then __params.push(p)
+    end for
+    runProxy(__params.join(" "))
+    exit
+  end if
 end if
 
 runMain(commandAndArgs)
