@@ -25,9 +25,9 @@ filename = params[0]
 file = get_shell.host_computer.File(filename)
 if not file then exit(color(colors.DANGER, "Can't find " + filename))
 if not file.has_permission("r") then exit(color(colors.DANGER, "Can't read file, Permission denied"))
-if file.content.len == 0 then exit(color(colors.DANGER, "File is empty"))
+if file.get_content.len == 0 then exit(color(colors.DANGER, "File is empty"))
 
-lines = file.content.split("\n")
+lines = file.get_content.split("\n")
 userPassArr = []
 
 // Iterate through each line of file
