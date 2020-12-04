@@ -6,7 +6,7 @@ META = null
 
 // Customizable via .gshrc with GSH_ prepended
 CONFIG = {}
-CONFIG.INPUT_PROMPT = "[%CURRENT_PATH%] > "
+CONFIG.INPUT_PROMPT = "%USER%@gsh [%CURRENT_PATH%] > "
 CONFIG.AND_OPERATOR = "&&"
 CONFIG.PIPE_OPERATOR = ";"
 ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"] }
@@ -97,14 +97,14 @@ end function
 
 readConfigFile = function()
   cfgFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.gshrc")
-  if not cfgFile then return
+  if not cfgFile then exit("Could not find config file")
   for line in cfgFile.get_content.split("\n")
     if line == "" or line[0] == "#" then continue
     kv = line.split("=")
     if kv.len == 2 then
       key = kv[0].trim
       val = kv[1].trim
-      if key.indexOf("GSH_") == 0 and CONFIG.indexOf(key[4:]) != null then
+      if key.indexOf("GSH_") == 0 and CONFIG.hasIndex(key[4:]) then
         globals.CONFIG[key[4:]] = kv[1]
       else
         if val.indexOf(",") != null then val = val.split(",") // Handle PATH list
@@ -582,16 +582,19 @@ command["sudo"] = function(args)
   if args[0] == "-u" and args.len != 2 then return command_info("sudo_usage")
 
   inputPass = user_input("Password: ", true)
+  user = "root"
 
   if args[0] == "-u" then
-    shell = get_shell(args[1], inputPass)
+    user = args[1]
+    shell = get_shell(user, inputPass)
     if not shell then return "sudo: incorrect username or password"
   else 
-    shell = get_shell("root", inputPass)
+    shell = get_shell(user, inputPass)
     if not shell then return "sudo: incorrect password"
   end if
 
-  if args[0] == "-s" or args[0] == "-u" then 
+  if args[0] == "-s" or args[0] == "-u" then
+    globals.ENV.USER = user
     globals.HOST_SHELL = shell
   else
     computer = shell.host_computer
@@ -1255,20 +1258,23 @@ command["man"] = function(args)
     lines.push("However, there are a few key differences from the normal terminal:")
     
     lines.push("\n+ The <b>pipe</b> operator <b>" + CONFIG.PIPE_OPERATOR + "</b> redirects output of the previous command to the input of the next.")
-    lines.push("<b></b>  This means you can leave off certain arguments to commands and have them read from the previous one.")
+    lines.push("<b></b>  This means you can leave off certain arguments to commands and have them read from the previous output.")
     lines.push("<b></b>  Example: <b>echo ""gsh"" " + CONFIG.PIPE_OPERATOR + " md5 " + CONFIG.PIPE_OPERATOR + " tee /etc/passwd")
     
     lines.push("\n+ The <b>and</b> operator <b>" + CONFIG.AND_OPERATOR + "</b> runs commands separately, one after the other")
     lines.push("<b></b>  Example: <b>mkdir new " + CONFIG.AND_OPERATOR + " cd new")
     
     lines.push("\n+ Variables are supported, use percent sign <b>%</b> to denote a variable getter")
-    lines.push("<b></b>  Example: <b>ME=pot && echo ""Hello, %ME""")
+    lines.push("<b></b>  Example: <b>ME=pot " + CONFIG.AND_OPERATOR + " echo ""Hello, %ME""")
     lines.push("<b></b>  To store or update a variable globally, use the <b>export</b> keyword")
     lines.push("<b></b>  This will save the variable in <b>.gshrc</b> for future usage")
     lines.push("<b></b>  Example: <b>export ME=pot")
     lines.push("<b></b>  Run the command `env` from gsh to list all variables in the session")
 
+    lines.push("\nThe <b>pipe</b> and <b>and</b> characters can be customized in <b>.gshrc")
+
     lines.push("\nYou can also create your own scripts to be loaded in as usable commands")
+    lines.push("These will be available as new commands, or will override built-in Gsh commands with the same name")
     lines.push("Check out <b>" + DATA_PATH + "/README.txt</b> for more information")
     lines.push("\nTo view usage of a specific command, run <b>man [command]")
     lines.push("To list all available commands, run <b>man -")
@@ -1318,7 +1324,7 @@ end function
 // Main functions
 init = function()
   globals.HOST_SHELL = get_shell
-  globals.CURRENT_PATH = HOST_SHELL.host_computer.current_path
+  globals.CURRENT_PATH = current_path
   globals.CRYPTO = loadLibrary("crypto.so")
   globals.META = loadLibrary("metaxploit.so")
 
@@ -1453,6 +1459,6 @@ run = function()
 end function
 
 
-print("Gsh v0.1.1 by Pot")
+print("<smallcaps><size=115%><b>Gsh</b></size></smallcaps> v0.1.2 by Pot")
 init
 run
