@@ -3,6 +3,7 @@ HOST_SHELL = null
 CURRENT_PATH = null
 CRYPTO = null
 META = null
+COMMAND_HISTORY = []
 
 // Customizable via .gshrc with GSH_ prepended
 CONFIG = {}
@@ -13,6 +14,69 @@ ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"] }
 
 // Populated at program start with files in DATA_PATH
 USER_COMMANDS = []
+
+// `man` command info for all commands
+MAN = {}
+// If no usage, assume built in and use command_info(), if 'Unknown', assume no args like `pwd`
+//  * Some command_info includes 'Example: ' in addition to 1 or more 'Usage: ' lines
+// If no example and no usage, assume both get printed with command_info()
+// If no example but there is usage, assume command uses no args
+
+// Print example:
+// [command_name] - [command.description]
+// [command.usage]
+// [command.example]
+
+MAN.cat = { "d": "concatenate files and print to standard output", "e": "cat /etc/passwd" }
+MAN.chgrp = { "d": "change group ownership of files", "e": "chgrp staff /home" }
+MAN.chmod = { "d": "change file permissions", "e": "chmod -R o-wrx /bin" }
+MAN.chown = { "d": "change file owner", "e": "chown root /etc/passwd" }
+MAN.cp = { "d": "copy files and directories", "e": "cp /etc/passwd /etc/passwdcopy" }
+MAN.groupadd = { "d": "add a user to a group", "e": "groupadd kali staff" }
+MAN.groupdel = { "d": "remove a user from a group", "e": "groupdel kali staff" }
+MAN.groups = { "d": "print the groups a user is in", "e": "groups root" }
+MAN.ifconfig = { "d": "configure network devices", "e": "ifconfig\nifconfig eth0 192.168.0.30 gateway 192.168.0.1" }
+MAN.kill = { "u": "kill <pid>", "d": "kill a process", "e": "kill 4200" }
+MAN.mkdir = { "d": "make a directory", "e": "mkdir /root/newdir" }
+MAN.mv = { "d": "move (rename) files", "e": "mv /etc/passwd /root" }
+MAN.passwd = { "d": "change user password", "e": "passwd root" }
+MAN.ping = { "d": "send a request to network hosts", "e": "ping 1.1.1.1" }
+MAN.ps = { "d": "print a snapshot of the current processes" }
+MAN.pwd = { "d": "print name of current/working directory" }
+MAN.rm = { "d": "remove files or directories", "e": "rm /etc/passwd" }
+MAN.sudo = { "d": "execute a command as another user, or change current terminal user", "e": "sudo rm /etc/passwd\nsudo -u toor" }
+MAN.touch = { "d": "create a text file", "e": "touch readme.txt" }
+MAN.useradd = { "d": "create a new user", "e": "useradd toor" }
+MAN.userdel = { "d": "delete a user", "e": "userdel toor" }
+MAN.md5 = { "u": "md5 [-d] <string|user:hash>", "d": "encode or decode md5", "e": "md5 mypassword\nmd5 -d user:abcdefabcdefabcdefabcdefabcdefab" }
+MAN.echo = { "u": "echo <string>", "d": "display a line of text", "e": "echo hello\necho ""Hello World!""" }
+MAN.cd = { "u": "cd <path>", "d": "change the current working directory", "e": "cd /root" }
+MAN.ls = { "d": "list directory contents", "e": "ls\nls /root\nls -la /etc" }
+MAN.clear = { "d": "clear the terminal screen" }
+MAN.exit = { "d": "exit Gzh" }
+MAN.iwlist = { "u": "iwlist <net_device>", "d": "get information from a wireless interface", "e": "iwlist wlan0" }
+MAN.aireplay = { "d": "inject packets into a wireless network to generate traffic", "e": "aireplay -b 00:00:00:00 -e WhyFi" }
+MAN.aircrack = { "d": "WEP / WPA-PSK key cracker", "e": "aircrack file.cap" }
+MAN.airmon = { "d": "start or stop network devices" }
+MAN.ftp = { "d": "start a remote file transfer shell" }
+MAN.iwconfig = { "d": "configure network devices" }
+MAN.nmap = { "d": "map the network of an IP" }
+MAN.nslookup = { "d": "get the IP behind a domain" }
+MAN["smtp-user-list"] = { "d": "see users on a smtp server" }
+MAN.ssh = { "d": "start a remote secure shell" }
+MAN.whois = { "d": "print whois info for an IP", "e": "whois 1.1.1.1" }
+MAN.build = { "d": "build a binary file from a .src file" }
+MAN.scanlib = { "d": "scan a library for vulnerabilities", "e": "scanlib /lib/init.so" }
+MAN.scanrouter = { "d": "scan a router for vulnerabilities", "e": "scanrouter 1.1.1.1" }
+MAN.tee = { "u": "<stdin> | tee [-a] <out_file>", "d": "read from standard input and write to standard output and files", "e": "echo hello | tee hello.txt" }
+MAN.env = { "d": "print all environment variables" }
+MAN.grep = { "u": "grep [-v] <pattern> <file>", "d": "print lines that match patterns", "e": "grep root /etc/passwd" }
+MAN.file = { "u": "file <file>", "d": "determine file type", "e": "file /etc/passwd" }
+MAN.find = { "u": "find <pattern> [start_dir]", "d": "search for files in a directory", "e": "find pass /etc" }
+MAN.gzip = { "u": "gzip [-d,k,c] <file>", "d": "compress or expand files", "e": "gzip hack.src" }
+MAN.whoami = { "d": "print the current user of Gsh" }
+MAN.history = { "u": "history [-c]", "d": "print or clear command history", "e": "history\nhistory -c" }
+MAN.man = { "u": "man [-l | <command>]", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 injectHandlerSrc = function(srcFile)
   commandName = srcFile.name.split(".")[:-1].join(".")
@@ -204,6 +268,79 @@ backdoor = function()
   if META then META.rshell_client(IP, PORT, program_path.split("/")[-1])
 end function
 
+setupManual = function()
+  // Mutate global MAN object
+  for comm in MAN.indexes
+    man = MAN[comm]
+    updatedMan = { "d": man.d }
+    defaultUsage = command_info(comm + "_usage")
+    if man.hasIndex("u") then
+      updatedMan.u = man.u
+    else
+      if defaultUsage == "Unknown info" then
+        updatedMan.u = comm // Command with no args
+      else
+        lines = []
+        for line in defaultUsage.split("\n")
+          if line.indexOf("Usage: ") != null then lines.push(line.replace("Usage: ", "").replace("<b>", "").replace("</b>", ""))
+        end for
+        updatedMan.u = lines.join("\n")
+      end if
+    end if
+    if man.hasIndex("e") then
+      updatedMan.e = man.e
+    else
+      if defaultUsage == "Unknown info" then
+        updatedMan.e = comm // Command with no args
+      else
+        lines = []
+        for line in defaultUsage.split("\n")
+          if line.indexOf("Example: ") != null then lines.push(line.replace("Example: ", "").replace("<b>", "").replace("</b>", ""))
+        end for
+        updatedMan.e = lines.join("\n")
+      end if
+    end if
+    globals.MAN[comm] = updatedMan
+  end for
+
+  // Add/overwrite with user supplied man pages
+  manDir = HOST_SHELL.host_computer.File(DATA_PATH + "/man")
+  for manFile in manDir.get_files
+    if manFile.name == "_example" then continue // `example` is added on first run
+    commName = manFile.name
+    manEntry = {}
+
+    category = null
+    values = []
+    for line in manFile.get_content.split("\n") + [""]
+      if ["DESCRIPTION","USAGE","EXAMPLE"].indexOf(line.trim) != null then
+        // New category
+        category = line.trim
+      else if line.trim == "" then
+        // Finished a category
+        if category == "DESCRIPTION" then
+          manEntry.d = values.join("\n")
+        else if category == "USAGE" then
+          manEntry.u = values.join("\n")
+        else if category == "EXAMPLE" then
+          manEntry.e = values.join("\n")
+        end if
+        category = null
+        values = []
+      else if line.trim.len and category then
+        values.push(line.trim)
+      end if
+    end for
+
+    if manEntry.indexes.len == 3 then MAN[commName] = manEntry
+  end for
+end function
+
+usageFor = function(command)
+  usage = MAN[command].u.replace("|", CONFIG.PIPE_OPERATOR).replace("&&", CONFIG.AND_OPERATOR)
+  return "Usage: " + usage + "\nRun <b>man " + command + "</b> for more info"
+end function
+
 // Built in commands
 // All must take a string[] of args and return a string (for extending with src files)
 // String will either be from stdin or passed after args
@@ -211,18 +348,21 @@ command = {}
 
 // Basic commands
 command["cat"] = function(args)
-  if not args.len or args[0] == "-h" or args[0] == "--help" then return command_info("cat_usage")
-  pathFile = args[0]
-  if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
-  file = HOST_SHELL.host_computer.File(pathFile)
-  if file == null then return "cat: file not found: " + pathFile
-  if file.is_binary then return "cat: can't open " + file.path + ". Binary file"
-  if not file.has_permission("r") then return "cat: permission denied"
-  return file.get_content
+  if not args.len or args[0] == "-h" or args[0] == "--help" then return usageFor("cat")
+  contents = []
+  for pathFile in args
+    if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
+    file = HOST_SHELL.host_computer.File(pathFile)
+    if file == null then return "cat: file not found: " + pathFile
+    if file.is_binary then return "cat: can't open " + file.path + ". Binary file"
+    if not file.has_permission("r") then return "cat: permission denied, can't open " + file.path
+    contents.push(file.get_content)
+  end for
+  return contents.join("\n")
 end function
 
 command["chgrp"] = function(args)
-  if args.len < 2 or (args.len == 3 and args[0] != "-R") then return command_info("chgrp_usage")
+  if args.len < 2 or (args.len == 3 and args[0] != "-R") then return usageFor("chgrp")
 
   group = args[0]
   pathFile = args[1]
@@ -244,7 +384,7 @@ command["chgrp"] = function(args)
 end function
 
 command["chmod"] = function(args)
-  if args.len < 2 or (args.len == 3 and args[0] != "-R") then return command_info("chmod_usage")
+  if args.len < 2 or (args.len == 3 and args[0] != "-R") then return usageFor("chmod")
 
   permissions = args[0]
   pathFile = args[1]
@@ -266,7 +406,7 @@ command["chmod"] = function(args)
 end function
 
 command["chown"] = function(args)
-  if args.len < 2 or (args.len == 3 and args[0] != "-R") then return command_info("chown_usage")
+  if args.len < 2 or (args.len == 3 and args[0] != "-R") then return usageFor("chown")
 
   owner = args[0]
   pathFile = args[1]
@@ -288,7 +428,7 @@ command["chown"] = function(args)
 end function
 
 command["cp"] = function(args)
-  if args.len != 2 or args[0] == "-h" or args[0] == "--help" then return command_info("cp_usage")
+  if args.len != 2 or args[0] == "-h" or args[0] == "--help" then return usageFor("cp")
 
   origFile = args[0]
   destFolder = args[1]
@@ -345,7 +485,7 @@ command["cp"] = function(args)
 end function
 
 command["groupadd"] = function(args)
-  if args.len != 2 or args[0] == "-h" or args[0] == "--help" then return command_info("groupadd_usage")
+  if args.len != 2 or args[0] == "-h" or args[0] == "--help" then return usageFor("groupadd")
 
   user = args[0]
   group = args[1]
@@ -357,7 +497,7 @@ command["groupadd"] = function(args)
 end function
 
 command["groupdel"] = function(args)
-  if args.len != 2 or args[0] == "-h" or args[0] == "--help" then return command_info("groupdel_usage")
+  if args.len != 2 or args[0] == "-h" or args[0] == "--help" then return usageFor("groupdel")
 
   user = args[0]
   group = args[1]
@@ -369,15 +509,15 @@ command["groupdel"] = function(args)
 end function
 
 command["groups"] = function(args)
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("groups_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("groups")
   user = args[0]
   output = HOST_SHELL.host_computer.groups(user)
-  if not output then return command_info("groups_usage")
+  if not output then return usageFor("groups")
   return output
 end function
 
 command["ifconfig"] = function(args)
-  if args.len != 0 and (args.len != 4 or args[0] == "-h" or args[0] == "--help") then return command_info("ifconfig_usage")
+  if args.len != 0 and (args.len != 4 or args[0] == "-h" or args[0] == "--help") then return usageFor("ifconfig")
   computer = HOST_SHELL.host_computer
   if (args.len == 0) then
     router = get_router    
@@ -398,7 +538,7 @@ command["ifconfig"] = function(args)
     end if
     return output + "\n----------------\nPublic IP: " + pip + "\nLocal IP: " + lip + "\nGateway: " + gw + "\n"
   else 
-    if args[2] != "gateway" then return command_info("ifconfig_usage")
+    if args[2] != "gateway" then return usageFor("ifconfig")
     device = args[0]
     address = args[1]
     gateway = args[3]
@@ -411,9 +551,9 @@ command["ifconfig"] = function(args)
 end function
 
 command["kill"] = function(args)
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("kill_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("kill")
   PID = args[0].to_int
-  if typeof(PID) != "number" then return "The PID must be a number\n" + command_info("kill_usage")
+  if typeof(PID) != "number" then return "The PID must be a number\n" + usageFor("kill")
 
   output = HOST_SHELL.host_computer.close_program(PID)
   if output == true then return "Process " + PID + " closed"
@@ -423,7 +563,7 @@ end function
 
 command["mkdir"] = function(args)
   if args.len != 1 or args[0] == "-h" or args[0] == "--help" then
-    return command_info("mkdir_usage")
+    return usageFor("mkdir")
   else
     computer = HOST_SHELL.host_computer
     pathFile = args[0]
@@ -457,7 +597,7 @@ end function
 
 command["mv"] = function(args)
   if args.len != 2 then
-    return command_info("mv_usage")
+    return usageFor("mv")
   else
     origFile = args[0]
     destFolder = args[1]
@@ -518,7 +658,7 @@ command["mv"] = function(args)
 end function
 
 command["passwd"] = function(args)
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("passwd_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("passwd")
 
   inputMsg = "Changing password for user " + args[0] + ".\nNew password:"
   inputPass = user_input(inputMsg, true)
@@ -530,7 +670,7 @@ command["passwd"] = function(args)
 end function
 
 command["ping"] = function(args)
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("ping_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("ping")
   result = HOST_SHELL.ping(args[0])
   if result then
     if typeof(result) == "string" then
@@ -544,7 +684,7 @@ command["ping"] = function(args)
 end function
 
 command["ps"] = function(args)
-  if params.len > 0 then return command_info("ps_usage")
+  if args.len > 0 then return usageFor("ps")
   output = HOST_SHELL.host_computer.show_procs
   return format_columns(output)
 end function
@@ -554,12 +694,12 @@ command["pwd"] = function(_)
 end function
 
 command["rm"] = function(args)
-  if args.len < 1 or args.len > 2 or args[0] == "-h" or args[0] == "--help" then return command_info("rm_usage")
+  if args.len < 1 or args.len > 2 or args[0] == "-h" or args[0] == "--help" then return usageFor("rm")
 
   pathFile = args[0]
   isRecursive = 0
   if args[0] == "-r" then
-    if args.len == 1 then return command_info("rm_usage")
+    if args.len == 1 then return usageFor("rm")
     isRecursive = 1
     pathFile = args[1]
   end if
@@ -578,8 +718,8 @@ command["rm"] = function(args)
 end function
 
 command["sudo"] = function(args)
-  if not args or args[0] == "-h" or args[0] == "--help" then return command_info("sudo_usage")
-  if args[0] == "-u" and args.len != 2 then return command_info("sudo_usage")
+  if not args or args[0] == "-h" or args[0] == "--help" then return usageFor("sudo")
+  if args[0] == "-u" and args.len != 2 then return usageFor("sudo")
 
   inputPass = user_input("Password: ", true)
   user = "root"
@@ -618,7 +758,7 @@ command["sudo"] = function(args)
 end function
 
 command["touch"] = function(args)
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("touch_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("touch")
 
   pathFile = args[0]
   if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
@@ -642,7 +782,7 @@ command["touch"] = function(args)
 end function
 
 command["useradd"] = function(args)
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("useradd_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("useradd")
 
   inputMsg = "Setting password for user " + args[0] +".\nNew password:"
   inputPass = user_input(inputMsg, true)
@@ -654,7 +794,7 @@ command["useradd"] = function(args)
 end function
 
 command["userdel"] = function(args)
-  if not args.len or (args.len == 1 and args[0] == "-r") or args[0] == "-h" or args[0] == "--help" then return command_info("userdel_usage")
+  if not args.len or (args.len == 1 and args[0] == "-r") or args[0] == "-h" or args[0] == "--help" then return usageFor("userdel")
 
   delete = 0
   if args[0] == "-r" then
@@ -752,7 +892,7 @@ command["ls"] = function(args)
     return false
   end function 
   if args.len > 3 or (args.len == 1 and args[0].indexOf("-") != null and not ValidateInput(args[0])) or (args.len == 2 and not ValidateInput(args[0])) or (args.len == 3 and (not ValidateInput(args[0]) or not ValidateInput(args[1]))) then
-    return command_info("ls_usage")
+    return usageFor("ls")
   else
     computer = HOST_SHELL.host_computer
     folderPath = globals.CURRENT_PATH
@@ -816,7 +956,7 @@ end function
 
 command["aireplay"] = function(args)
   if not CRYPTO then return "Error: Missing crypto library"
-  if args.len != 4 or args[0] == "-h" or args[0] == "--help" or args[0] != "-b" or args[2] != "-e" then return command_info("aireplay_usage")
+  if args.len != 4 or args[0] == "-h" or args[0] == "--help" or args[0] != "-b" or args[2] != "-e" then return usageFor("aireplay")
 
   bssid = args[1]
   essid = args[3]
@@ -827,7 +967,7 @@ end function
 
 command["aircrack"] = function(args)
   if not CRYPTO then return "Error: Missing crypto library"
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("aircrack_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("aircrack")
 
   pathFile = args[0]
   if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
@@ -846,14 +986,14 @@ end function
 
 command["airmon"] = function(args)
   if not CRYPTO then return "Error: Missing crypto library"
-  if args.len > 0 and (args.len != 2 or args[0] == "-h" or args[0] == "--help") then return command_info("airmon_usage")
+  if args.len > 0 and (args.len != 2 or args[0] == "-h" or args[0] == "--help") then return usageFor("airmon")
 
   computer = HOST_SHELL.host_computer
   formatOutput = "Interface Chipset Monitor_Mode\n"
   if args.len == 0 then	return format_columns(formatOutput + computer.network_devices)
   option = args[0]
   device = args[1]
-  if option != "start" and option != "stop" then return command_info("airmon_usage")
+  if option != "start" and option != "stop" then return usageFor("airmon")
 
   output = CRYPTO.airmon(option, device)
   if not output then return "airmon: " + device + " not found"
@@ -862,7 +1002,7 @@ command["airmon"] = function(args)
 end function
 
 command["ftp"] = function(args)
-  if args.len < 2 or args.len > 3 then return command_info("ftp_usage")
+  if args.len < 2 or args.len > 3 then return usageFor("ftp")
   credentials = args[0].split("@")
   user = credentials[0]
   password = credentials[1]
@@ -873,13 +1013,13 @@ command["ftp"] = function(args)
   if typeof(port) != "number" then return "Invalid port: " + port
   print("Connecting...")
 
-  ftp_shell = HOST_SHELL.connect_service(params[1], port, user, password, "ftp")
+  ftp_shell = HOST_SHELL.connect_service(args[1], port, user, password, "ftp")
   if ftp_shell then ftp_shell.start_terminal
   return ""
 end function
 
 command["iwconfig"] = function(args)
-  if args.len != 4 or args[0] == "-h" or args[0] == "--help" then return command_info("iwconfig_usage")
+  if args.len != 4 or args[0] == "-h" or args[0] == "--help" then return usageFor("iwconfig")
   computer = HOST_SHELL.host_computer
   devices = computer.network_devices
   if devices == null or devices.indexOf(args[0]) == null then return "iwconfig: Network device not found"
@@ -892,7 +1032,7 @@ command["iwconfig"] = function(args)
 end function
 
 command["nmap"] = function(args)
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("nmap_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("nmap")
   if not is_valid_ip(args[0]) then return "nmap: invalid ip address"
   if not HOST_SHELL.host_computer.is_network_active then return "nmap: can't connect. No internet access."
 
@@ -938,7 +1078,7 @@ end function
 
 command["nslookup"] = function(args)
   if args.len != 1 or args[0] == "-h" or args[0] == "--help" then
-    return command_info("nslookup_usage")
+    return usageFor("nslookup")
   else
     address = args[0]
     return "Address: " + nslookup(address)
@@ -948,11 +1088,11 @@ end function
 command["smtp-user-list"] = function(args)
   if not CRYPTO then return "Error: Missing crypto library"
 
-  if params.len == 0 or params.len > 2 or params[0] == "-h" or params[0] == "--help" then return command_info("smtpuserlist_usage")	
+  if args.len == 0 or args.len > 2 or args[0] == "-h" or args[0] == "--help" then return usageFor("smtp-user-list")	
 
-  ipAddress = params[0]
+  ipAddress = args[0]
   port = "25"
-  if params.len > 1 then port = params[1]
+  if args.len > 1 then port = args[1]
 
   prints = "Connecting..."
   users = CRYPTO.smtp_user_list(ipAddress, port.to_int)
@@ -970,7 +1110,7 @@ command["smtp-user-list"] = function(args)
 end function
 
 command["ssh"] = function(args)
-  if args.len < 2 or args.len > 3 then return command_info("ssh_usage")
+  if args.len < 2 or args.len > 3 then return usageFor("ssh")
   credentials = args[0].split("@")
   user = credentials[0]
   password = credentials[1]
@@ -987,7 +1127,7 @@ end function
 
 command["whois"] = function(args)
   if args.len != 1 or args[0] == "-h" or args[0] == "--help" then
-    return command_info("whois_usage")
+    return usageFor("whois")
   else
     address = args[0]
     return whois(address)
@@ -996,7 +1136,7 @@ end function
 
 command["build"] = function(args)
   if args.len != 2 then
-    return command_info("build_usage")
+    return usageFor("build")
   else
     pathSource = fixRelativePath(args[0])
     programPath = fixRelativePath(args[1])
@@ -1019,7 +1159,7 @@ command["build"] = function(args)
 end function
 
 command["scanlib"] = function(args)
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("scanlib_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("scanlib")
   if not META then return "Error: Missing metaxploit library"
   libFile = HOST_SHELL.host_computer.File(fixRelativePath(args[0]))
   if not libFile then return "can't find library: " + args[0]
@@ -1050,7 +1190,7 @@ command["scanlib"] = function(args)
 end function
 
 command["scanrouter"] = function(args)
-  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return command_info("scanrouter_usage")
+  if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("scanrouter")
   ipAddress = args[0]
 
   router = get_router( ipAddress )
@@ -1084,13 +1224,20 @@ end function
 // Special commands
 command["tee"] = function(args)
   // Length should be > 2 since stdin is passed after
-  if args.len < 2 then return "<b>Usage: <stdin> " + CONFIG.PIPE_OPERATOR + " tee [file path]\nExample: echo hello " + CONFIG.PIPE_OPERATOR + " tee hello.txt"
+  if args.len < 2 or (args[0] == "-a" and args.len < 3) then return usageFor("tee")
+  append = false
+  if args[0] == "-a" then
+    append = true
+    args.pull
+  end if
   path = fixRelativePath(args[0])
   HOST_SHELL.host_computer.touch(parent_path(path), path.split("/")[-1])
   file = HOST_SHELL.host_computer.File(path)
   if not file then return "tee: could not create out file"
-  file.set_content(args[1:].join(" "))
-  return args[1:].join(" ")
+  content = args[1:].join(" ")
+  if append then content = file.get_content + "\n" + content
+  file.set_content(content)
+  return content
 end function
 
 command["env"] = function(_)
@@ -1105,12 +1252,17 @@ command["env"] = function(_)
 end function
 
 command["grep"] = function(args)
-  if args.len < 2 then return "<b>Usage: grep [opt: -n] [pattern] [file?]\nReads from stdin if no file provided"
+  if args.len < 2 then return usageFor("grep")
   insensitive = false // TODO
   numbers = false
+  inverse = false
   if args.indexOf("-n") != null then
     numbers = true
     args.remove(args.indexOf("-n"))
+  end if
+  if args.indexOf("-v") != null then
+    inverse = true
+    args.remove(args.indexOf("-v"))
   end if
 
   pattern = args.pull
@@ -1133,7 +1285,8 @@ command["grep"] = function(args)
   i = 1
   matches = []
   for line in content.split("\n")
-    if line.indexOf(pattern) != null then
+    ix = line.indexOf(pattern)
+    if (not inverse and ix != null) or (inverse and ix == null) then
       // TODO: Allow RegExp patterns? Hard to highlight matches though
       line = line.replace(pattern, "<color=red>" + pattern + "</color>")
       if numbers then line = "<color=yellow>" + i + ":</color>" + line
@@ -1145,7 +1298,7 @@ command["grep"] = function(args)
 end function
 
 command["file"] = function(args)
-  if args.len != 1 then return "<b>Usage: file [filepath]"
+  if args.len != 1 then return usageFor("file")
   path = fixRelativePath(args[0])
   file = HOST_SHELL.host_computer.File(path)
   if not file then return "file: file not found"
@@ -1156,7 +1309,7 @@ command["file"] = function(args)
 end function
 
 command["find"] = function(args)
-  if not args.len then return "<b>Usage: find [pattern] [start dir?]"
+  if not args.len then return usageFor("find")
   pattern = args[0]
   rootDir = CURRENT_PATH
   if args.len == 2 then rootDir = fixRelativePath(args[1])
@@ -1172,9 +1325,7 @@ end function
 
 // TODO: This is not working correctly, waiting on Ginger
 command["gzip"] = function(args)
-  if args.len < 1 or (args.len > 1 and args[0][0] != "-" or args[0].len == 1) then
-    return "<b>Usage: gzip [opts: -d, k, c] [file]"
-  end if
+  if args.len < 1 or (args.len > 1 and args[0][0] != "-" or args[0].len == 1) then return usageFor("gzip")
 
   // Supports only 0-127 chars but reduces the size to 50%
   Compress = function(text)
@@ -1250,9 +1401,28 @@ command["gzip"] = function(args)
   return ""   
 end function
 
+command["whoami"] = function(_)
+  return ENV.USER
+end function
+
+command["history"] = function(args)
+  if args.len and args[0] == "-c" then
+    globals.COMMAND_HISTORY = []
+    return "History deleted"
+  end if
+
+  i = 1
+  lines = []
+  for comm in COMMAND_HISTORY
+    lines.push(i + "  " + comm)
+    i = i + 1
+  end for
+  return lines.join("\n")
+end function
+
 command["man"] = function(args)
   if not args.len then
-    lines = ["GSH MANUAL v0.1.0"]
+    lines = ["<align=center><b>GSH MANUAL v0.1.0"]
     lines.push("Gsh works just like the normal terminal,")
     lines.push("All script based commands are implemented with the same or similar usage.")
     lines.push("However, there are a few key differences from the normal terminal:")
@@ -1277,48 +1447,31 @@ command["man"] = function(args)
     lines.push("These will be available as new commands, or will override built-in Gsh commands with the same name")
     lines.push("Check out <b>" + DATA_PATH + "/README.txt</b> for more information")
     lines.push("\nTo view usage of a specific command, run <b>man [command]")
-    lines.push("To list all available commands, run <b>man -")
+    lines.push("To list all available commands, run <b>man -l")
     return lines.join("\n")
   end if
 
-  if args[0] == "-" then
-    lines = ["Default Gsh commands:"]
-    for comm in globals.command.indexes.sort
-      lines.push("<b></b>  " + comm)
+  if args[0] == "-l" then
+    lines = ["<align=center>GSH COMMANDS"]
+    for comm in MAN.indexes
+      lines.push(comm)
     end for
-    if USER_COMMANDS.len then
-      lines.push("User supplied commands:")
-      for comm in USER_COMMANDS.sort
-        lines.push("<b></b>  " + comm)
-      end for
-    end if
+    lines.sort
     return lines.join("\n")
   end if
 
-  usage = command_info(args[0] + "_usage")
-  if usage != "Unknown info" then return usage
+  comm = args[0]
+  if not MAN.hasIndex(comm) then return "No manual entry for " + comm
 
-  if USER_COMMANDS.indexOf(args[0]) != null then return "Usage unknown, user supplied command"
-
-  // Built-in commands
-  helps = {}
-  helps.cd = "cd [target_dir]\nExample: cd ../root/Desktop"
-  helps.clear = "clear"
-  helps.echo = "echo [string]"
-  helps.env = "env"
-  helps.exit = "exit"
-  helps.file = "file [file]"
-  helps.find = "find [file]"
-  helps.grep = "grep [opt: -n] [pattern] [file | <stdin>]"
-  helps.gzip = "gzip [opts: -d, k, c] [file]"
-  helps.man = "man [- | command]"
-  helps.md5 = "md5 [opt: -d] [string]"
-  helps.pwd = "pwd"
-  helps.tee = "<stdin> " + CONFIG.PIPE_OPERATOR + " tee [file]"
-
-  if helps.hasIndex(args[0]) then return "<b>Usage: " + helps[args[0]]
-
-  return "man: unknown command <b>" + args[0]
+  man = MAN[comm]
+  lines = ["<align=center><b><u>" + comm.upper +"</u> MANUAL"]
+  lines.push("<b>NAME")
+  lines.push(comm + " - " + man.d)
+  lines.push("\n<b>USAGE")
+  lines.push(man.u.replace("|", CONFIG.PIPE_OPERATOR).replace("&&", CONFIG.AND_OPERATOR))
+  lines.push("\n<b>EXAMPLE")
+  lines.push(man.e.replace("|", CONFIG.PIPE_OPERATOR).replace("&&", CONFIG.AND_OPERATOR))
+  return lines.join("\n")
 end function
 
 // Main functions
@@ -1338,6 +1491,7 @@ init = function()
     print("Gsh directory created at <b>" + DATA_PATH)
   end if
   comp.create_folder(parent_path(DATA_PATH), DATA_PATH.split("/")[-1])
+  comp.create_folder(DATA_PATH, "man")
   comp.touch(DATA_PATH, ".tmp")
   comp.touch(DATA_PATH, ".tmpsrc.src")
   comp.touch(DATA_PATH, ".gshrc")
@@ -1348,13 +1502,14 @@ init = function()
     lines = ["# This is the Gsh config file"]
     lines.push("# Use one key=value pair per line to create environment variables")
     lines.push("# These will be loaded every time Gsh runs")
-    lines.push("\n# There are also special variables, they begin with 'GSH_'")
+    lines.push("\n# There are also special config variables, they begin with 'GSH_'")
     lines.push("#  Use these to customize Gsh. They will not be loaded as environment variables.")
-    lines.push("#  There are a couple variables available for use ONLY in GSH_INPUT_PROMPT. They are %USER% and %CURRENT_PATH%.")
-    lines.push("#  The default options are shown below, uncomment and edit to customize.")
-    lines.push("\n# GSH_INPUT_PROMPT=" + CONFIG.INPUT_PROMPT)
-    lines.push("# GSH_PIPE_OPERATOR=" + CONFIG.PIPE_OPERATOR)
-    lines.push("# GSH_AND_OPERATOR=" + CONFIG.AND_OPERATOR)
+    lines.push("#  There are 2 variables available for use ONLY in GSH_INPUT_PROMPT. They are %USER% and %CURRENT_PATH%.")
+    lines.push("#  These variables in GSH_INPUT_PROMPT will be injected with up-to-date values.")
+    lines.push("#  The default config variables are shown below, uncomment and edit to customize.\n")
+    for key in CONFIG.indexes
+      lines.push("# GSH_" + key + "=" + CONFIG[key])
+    end for
     cfgFile.set_content(lines.join("\n"))
   end if
 
@@ -1372,9 +1527,24 @@ init = function()
   lines.push("\n* The main function MUST return a string - even if it is empty like """"")
   lines.push("  This is the only way for Gsh to communicate with user scripts")
   lines.push("\nFor Gsh usage and command info, run the `man` command in Gsh")
+  lines.push("User-made man pages can be added as well, check out `" + DATA_PATH +"/man/example` for an example")
   lines.push("\nGlobal options and environment variables are saved to `.gshrc` in this directory")
-  lines.push("Feel free to add them manually, or use the `export` command in Gsh")
+  lines.push("You can either add variables manually, or use the `export` command in Gsh")
   readme.set_content(lines.join("\n"))
+
+  // Create example man page
+  if isFirstRun then
+    comp.touch(DATA_PATH + "/man", "_example")
+    example = comp.File(DATA_PATH + "/man/_example")
+    lines = ["DESCRIPTION"]
+    lines.push("short description of the command")
+    lines.push("\nUSAGE")
+    lines.push("example [-v] <file>")
+    lines.push("\nEXAMPLE")
+    lines.push("example /etc/passwd")
+    lines.push("example -v /etc/passwd")
+    example.set_content(lines.join("\n"))
+  end if
 
   // Load env vars and custom prompt from .gshrc
   readConfigFile
@@ -1383,7 +1553,31 @@ init = function()
   // Load user scripts
   loadUserScripts
 
+  // Load and initialize manual for usage
+  setupManual
+
   print("Gsh ready")
+end function
+
+parseHistoryUsage = function(input)
+  if not input.len or not COMMAND_HISTORY.len then return ""
+  if input.len < 1 then
+    print("Invalid history usage, refer to manual")
+    return ""
+  end if
+  if input == "!!" then
+    // Last command
+    return COMMAND_HISTORY[-1]
+  else if input.len > 2 and input[1] == "-" and typeof(input[2:].to_int) == "number" then
+    // Last command - n
+    n = input[2:].to_int
+    if COMMAND_HISTORY.len >= n then return COMMAND_HISTORY[n * -1]
+  else if typeof(input[1:].to_int) == "number" then
+    // Command n
+    n = input[1:].to_int - 1
+    if COMMAND_HISTORY.hasIndex(n) then return COMMAND_HISTORY[n]
+  end if
+  return ""
 end function
 
 parseAndRunCommands = function(input)
@@ -1451,6 +1645,10 @@ end function
 run = function()
   while 1
     inputStr = user_input(createInputStr(CONFIG.INPUT_PROMPT))
+    if inputStr.len and inputStr[0] == "!" then inputStr = parseHistoryUsage(inputStr)
+    if not inputStr.len then continue
+
+    COMMAND_HISTORY.push(inputStr)
     if ["-h","--help","help"].indexOf(inputStr) != null then inputStr = "man"
     for anded in inputStr.trim.split(CONFIG.AND_OPERATOR.replace("?", "\?"))
       parseAndRunCommands(anded.trim)
@@ -1459,6 +1657,6 @@ run = function()
 end function
 
 
-print("<smallcaps><size=115%><b>Gsh</b></size></smallcaps> v0.1.2 by Pot")
+print("<smallcaps><size=115%><b>Gsh</b></size></smallcaps> v0.2.0 by Pot")
 init
 run
