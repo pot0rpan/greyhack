@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.0"
+_GSH_VERSION_ = "0.2.1"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -1682,7 +1682,7 @@ run = function()
     if not inputStr.len then continue
 
     COMMAND_HISTORY.push(inputStr)
-    if ["-h","--help","help"].indexOf(inputStr) != null then inputStr = "man"
+    if inputStr == "help" then inputStr = "man"
     for anded in inputStr.trim.split(CONFIG.AND_OPERATOR.replace("?", "\?"))
       parseAndRunCommands(anded.trim)
     end for
