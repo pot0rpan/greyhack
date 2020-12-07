@@ -1,3 +1,5 @@
+_GSH_VERSION_ = "0.2.0"
+
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
 CURRENT_PATH = null
@@ -10,23 +12,20 @@ CONFIG = {}
 CONFIG.INPUT_PROMPT = "%USER%@gsh [%CURRENT_PATH%] > "
 CONFIG.AND_OPERATOR = "&&"
 CONFIG.PIPE_OPERATOR = ";"
+CONFIG.MAN_CLEAR_SCREEN = true
+
+// Customizable via .gshrc *without* GSH_ prepended
 ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"] }
 
-// Populated at program start with files in DATA_PATH
+// Populated at program start with files in DATA_PATH/scripts
 USER_COMMANDS = []
 
 // `man` command info for all commands
-MAN = {}
 // If no usage, assume built in and use command_info(), if 'Unknown', assume no args like `pwd`
 //  * Some command_info includes 'Example: ' in addition to 1 or more 'Usage: ' lines
 // If no example and no usage, assume both get printed with command_info()
 // If no example but there is usage, assume command uses no args
-
-// Print example:
-// [command_name] - [command.description]
-// [command.usage]
-// [command.example]
-
+MAN = {}
 MAN.cat = { "d": "concatenate files and print to standard output", "e": "cat /etc/passwd" }
 MAN.chgrp = { "d": "change group ownership of files", "e": "chgrp staff /home" }
 MAN.chmod = { "d": "change file permissions", "e": "chmod -R o-wrx /bin" }
@@ -76,7 +75,7 @@ MAN.find = { "u": "find <pattern> [start_dir]", "d": "search for files in a dire
 MAN.gzip = { "u": "gzip [-d,k,c] <file>", "d": "compress or expand files", "e": "gzip hack.src" }
 MAN.whoami = { "d": "print the current user of Gsh" }
 MAN.history = { "u": "history [-c]", "d": "print or clear command history", "e": "history\nhistory -c" }
-MAN.man = { "u": "man [-l | <command>]", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
+MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 injectHandlerSrc = function(srcFile)
   commandName = srcFile.name.split(".")[:-1].join(".")
@@ -161,7 +160,6 @@ end function
 
 readConfigFile = function()
   cfgFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.gshrc")
-  if not cfgFile then exit("Could not find config file")
   for line in cfgFile.get_content.split("\n")
     if line == "" or line[0] == "#" then continue
     kv = line.split("=")
@@ -169,7 +167,9 @@ readConfigFile = function()
       key = kv[0].trim
       val = kv[1].trim
       if key.indexOf("GSH_") == 0 and CONFIG.hasIndex(key[4:]) then
-        globals.CONFIG[key[4:]] = kv[1]
+        val = kv[1] // Do not trim, INPUT_PROMPT has trailing space
+        if typeof(val.to_int) == "number" then val = val.to_int
+        globals.CONFIG[key[4:]] = val
       else
         if val.indexOf(":") != null then val = val.split(":") // Handle PATH list
         globals.ENV[key] = val
@@ -179,7 +179,8 @@ readConfigFile = function()
 end function
 
 loadUserScripts = function()
-  scriptsDir = HOST_SHELL.host_computer.File(DATA_PATH)
+  scriptsPath = DATA_PATH + "/scripts"
+  scriptsDir = HOST_SHELL.host_computer.File(scriptsPath)
 
   srcs = []
   bins = []
@@ -199,14 +200,14 @@ loadUserScripts = function()
       print("Found new user script, building <b>" + src + ".src")
 
       // Copy content to temp file to inject handler code
-      tmpFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.tmpsrc.src")
-      srcFile = HOST_SHELL.host_computer.File(DATA_PATH + "/" + src + ".src")
+      tmpFile = HOST_SHELL.host_computer.File(scriptsPath + "/.tmpsrc.src")
+      srcFile = HOST_SHELL.host_computer.File(scriptsPath + "/" + src + ".src")
       tmpFile.set_content(injectHandlerSrc(srcFile))
 
-      result = HOST_SHELL.build(tmpFile.path, DATA_PATH)
+      result = HOST_SHELL.build(tmpFile.path, scriptsPath)
       if result == "" then
         // Rename from .tmp to actual src name
-        HOST_SHELL.host_computer.File(DATA_PATH + "/.tmpsrc").rename(src)
+        HOST_SHELL.host_computer.File(scriptsPath + "/.tmpsrc").rename(src)
         tmpFile.set_content("") // Clear src file
         bins.push(src)
       else
@@ -1420,8 +1421,9 @@ command["history"] = function(args)
 end function
 
 command["man"] = function(args)
+  if CONFIG.MAN_CLEAR_SCREEN then clear_screen
   if not args.len then
-    lines = ["<align=center><b>GSH MANUAL v0.1.0"]
+    lines = ["<align=center><b>GSH MANUAL v" + _GSH_VERSION_]
     lines.push("Gsh works just like the normal terminal,")
     lines.push("All script based commands are implemented with the same or similar usage.")
     lines.push("However, there are a few key differences from the normal terminal:")
@@ -1444,7 +1446,7 @@ command["man"] = function(args)
     lines.push("<b></b>  To store or update a variable globally, use the <b>export</b> keyword")
     lines.push("<b></b>  This will save the variable in <b>.gshrc</b> for future usage")
     lines.push("<b></b>  Example: <b>export ME=pot")
-    lines.push("<b></b>  Run the command `env` from gsh to list all variables in the session")
+    lines.push("<b></b>  Run the command `env` from Gsh to list all variables in the session")
 
     lines.push("\nThe <b>pipe</b> and <b>and</b> characters can be customized in <b>.gshrc")
 
@@ -1493,25 +1495,29 @@ init = function()
   if not comp.File(DATA_PATH) then
     isFirstRun = true
     print("First run detected, initializing...")
-    print("Gsh directory created at <b>" + DATA_PATH)
+    print("Created Gsh directory at <b>" + DATA_PATH)
   end if
   comp.create_folder(parent_path(DATA_PATH), DATA_PATH.split("/")[-1])
   comp.create_folder(DATA_PATH, "man")
+  comp.create_folder(DATA_PATH, "scripts")
   comp.touch(DATA_PATH, ".tmp")
-  comp.touch(DATA_PATH, ".tmpsrc.src")
+  comp.touch(DATA_PATH + "/scripts", ".tmpsrc.src")
   comp.touch(DATA_PATH, ".gshrc")
 
   // Populate .gshrc if first run
   if isFirstRun then
     cfgFile = comp.File(DATA_PATH + "/.gshrc")
-    lines = ["# This is the Gsh config file"]
-    lines.push("# Use one key=value pair per line to create environment variables")
-    lines.push("# These will be loaded every time Gsh runs")
-    lines.push("\n# There are also special config variables, they begin with 'GSH_'")
+    lines = ["# This is the Gsh config file."]
+    lines.push("# Use one key=value pair per line to create environment variables.")
+    lines.push("# These will be loaded every time Gsh runs.")
+    lines.push("\nPATH=" + ENV.PATH.join(":"))
+
+    lines.push("\n# There are also Gsh config variables, they begin with 'GSH_'.")
     lines.push("#  Use these to customize Gsh. They will not be loaded as environment variables.")
-    lines.push("#  There are 2 variables available for use ONLY in GSH_INPUT_PROMPT. They are %USER% and %CURRENT_PATH%.")
+    lines.push("#  There are 2 special variables available for use ONLY in GSH_INPUT_PROMPT: %USER% and %CURRENT_PATH%.")
     lines.push("#  These variables in GSH_INPUT_PROMPT will be injected with up-to-date values.")
-    lines.push("#  The default config variables are shown below, uncomment and edit to customize.\n")
+    lines.push("#  The default config values are shown below, uncomment and edit to customize.\n")
+    
     for key in CONFIG.indexes
       lines.push("# GSH_" + key + "=" + CONFIG[key])
     end for
@@ -1522,8 +1528,8 @@ init = function()
   comp.touch(DATA_PATH, "README.txt")
   readme = comp.File(DATA_PATH + "/README.txt")
   if isFirstRun then print("Created <b>" + DATA_PATH + "/README.txt")
-  lines = ["Grey Shell v0.1.0\n"]
-  lines.push("Create any user scripts you want inside this directory")
+  lines = ["Grey Shell v" + _GSH_VERSION_ + "\n"]
+  lines.push("Create any user scripts you want inside the /scripts folder in this directory")
   lines.push("If a file ending in .src is found, it will be built into a binary usable by Gsh")
   lines.push("Then you can use the command anywhere in Gsh, and can even override default commands")
   lines.push("\n* User script files must contain a main function with the same name as the file")
@@ -1618,16 +1624,24 @@ parseAndRunCommands = function(input)
       ENV[split[0]] = val
       print("Set variable for session")
 
-    else if comm.len > 2 and comm[:2] == "./" and comp.File(CURRENT_PATH + "/" + comm[2:]) then
-      // Allow launching binaries only in current dir with ./
+    else if comm.len > 2 and comm[:2] == "./" then
+      // Allow launching binaries in PATH with ./
       // Otherwise they always override Gsh commands
-      file = comp.File(CURRENT_PATH + "/" + comm[2:])
-      if file and file.is_binary then HOST_SHELL.launch(file.path, args.join(" "))
+      found = false
+      for rootPath in [CURRENT_PATH] + ENV.PATH
+        file = comp.File(rootPath + "/" + comm[2:])
+        if file and file.is_binary then
+          HOST_SHELL.launch(file.path, args.join(" "))
+          found = true
+          break
+        end if
+      end for
       stdio = ""
+      if not found then stdio = "Program not found in current directory or PATH"
 
     else if USER_COMMANDS.indexOf(comm) != null then
       // User commands to allow overriding defaults ones
-      userScriptFile = comp.File(DATA_PATH + "/" + comm)
+      userScriptFile = comp.File(DATA_PATH + "/scripts/" + comm)
       tmpFile = comp.File(DATA_PATH + "/.tmp")
       if not userScriptFile or not tmpFile then continue
 
@@ -1665,6 +1679,6 @@ run = function()
 end function
 
 
-print("<smallcaps><size=115%><b>Gsh</b></size></smallcaps> v0.2.0 by Pot")
+print("<smallcaps><size=115%><b>Gsh</b></size></smallcaps> v" + _GSH_VERSION_ + " by Pot")
 init
 run
