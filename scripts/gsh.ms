@@ -1433,6 +1433,12 @@ command["man"] = function(args)
     
     lines.push("\n+ The <b>and</b> operator <b>" + CONFIG.AND_OPERATOR + "</b> runs commands separately, one after the other")
     lines.push("<b></b>  Example: <b>mkdir new " + CONFIG.AND_OPERATOR + " cd new")
+
+    lines.push("\n+ The <b>!</b> character runs previous commands from the command history")
+    lines.push("<b></b>  Run the <b>history</b> command to see command history, then:")
+    lines.push("<b></b>  Use <b>!n</b> to run command number <i>n</i> from history")
+    lines.push("<b></b>  Use <b>!-n</b> to run the <i>nth</i> from last command from history")
+    lines.push("<b></b>  Use <b>!!</b> to run the most recent command")
     
     lines.push("\n+ Variables are supported, use percent sign <b>%</b> to denote a variable getter")
     lines.push("<b></b>  Example: <b>ME=pot " + CONFIG.AND_OPERATOR + " echo ""Hello, %ME""")
