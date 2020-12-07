@@ -171,7 +171,7 @@ readConfigFile = function()
       if key.indexOf("GSH_") == 0 and CONFIG.hasIndex(key[4:]) then
         globals.CONFIG[key[4:]] = kv[1]
       else
-        if val.indexOf(",") != null then val = val.split(",") // Handle PATH list
+        if val.indexOf(":") != null then val = val.split(":") // Handle PATH list
         globals.ENV[key] = val
       end if
     end if
@@ -226,7 +226,7 @@ updateConfigFileVar = function(key, value)
   cfgFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.gshrc")
   if not cfgFile then return print("Could not set variable")
 
-  if typeof(value) == "list" then value = value.join(",").replace("""", "")
+  if typeof(value) == "list" then value = value.join(":")
 
   if cfgFile.get_content.trim == "" then
     cfgFile.set_content(key + "=" + value)
@@ -238,10 +238,10 @@ updateConfigFileVar = function(key, value)
   updated = false
   for i in range(0, lines.len - 1)
     line = lines[i]
-    if line == "" or line[0] == "#" then continue
+    if line.trim == "" or line.trim[0] == "#" then continue
     kv = line.split("=")
     if kv.len == 2 and kv[0] == key then
-      lines[i] = kv[0] + "=" + value
+      lines[i] = key + "=" + value
       updated = true
     end if
   end for
@@ -1244,8 +1244,7 @@ command["env"] = function(_)
   lines = []
   for key in ENV.indexes
     val = ENV[key]
-    if typeof(val) == "function" then val = val()
-    if typeof(val) == "list" then val = val.join(",").replace("""", "")
+    if typeof(val) == "list" then val = val.join(":")
     lines.push(key + "=" + val)
   end for
   return lines.join("\n")
@@ -1438,7 +1437,7 @@ command["man"] = function(args)
     lines.push("<b></b>  Run the <b>history</b> command to see command history, then:")
     lines.push("<b></b>  Use <b>!n</b> to run command number <i>n</i> from history")
     lines.push("<b></b>  Use <b>!-n</b> to run the <i>nth</i> from last command from history")
-    lines.push("<b></b>  Use <b>!!</b> to run the most recent command")
+    lines.push("<b></b>  Use <b>!!</b> to run the most recent command (same as !-1)")
     
     lines.push("\n+ Variables are supported, use percent sign <b>%</b> to denote a variable getter")
     lines.push("<b></b>  Example: <b>ME=pot " + CONFIG.AND_OPERATOR + " echo ""Hello, %ME""")
@@ -1591,7 +1590,7 @@ parseAndRunCommands = function(input)
   // Replace vars
   for var in ENV.indexes
     varStr = ENV[var]
-    if typeof(varStr) == "list" then varStr = varStr.join(",").replace("""", "")
+    if typeof(varStr) == "list" then varStr = varStr.join(":")
     input = input.replace("%" + var, varStr)
   end for
 
@@ -1607,13 +1606,16 @@ parseAndRunCommands = function(input)
       // Export var to cfg file and save in session to keep synced
       split = args[0].split("=")
       val = split[1]
-      if val.indexOf(",") != null then val = val.replace("""", "")
+      if val.indexOf(":") != null then val = val.split(":")
       ENV[split[0]] = val
-      updateConfigFileVar(split[0], split[1])
+      updateConfigFileVar(split[0], val)
 
     else if comm.split("=").len == 2 then
       // Session variable assignment
-      ENV[comm.split("=")[0]] = comm.split("=")[1]
+      split = comm.split("=")
+      val = split[1]
+      if val.indexOf(":") != null then val = val.split(":")
+      ENV[split[0]] = val
       print("Set variable for session")
 
     else if comm.len > 2 and comm[:2] == "./" and comp.File(CURRENT_PATH + "/" + comm[2:]) then
