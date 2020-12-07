@@ -122,7 +122,7 @@ chgrp = function(newGroup, filePath, isRecursive = false)
 end function
 
 loadMeta = function()
-  paths = [get_shell.host_computer.current_path,"/lib","/home/guest"]
+  paths = [current_path,"/lib","/home/guest"]
 	for p in paths
 		lib = include_lib(p + "/metaxploit.so")
 		if lib then return lib
