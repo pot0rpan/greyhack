@@ -185,8 +185,8 @@ loadUserScripts = function()
   srcs = []
   bins = []
   for file in scriptsDir.get_files
+    if ["_example.src", ".tmpsrc", ".tmpsrc.src"].indexOf(file.name) != null then continue
     nameSplit = file.name.split(".")
-    if [".tmp", ".tmpsrc", ".tmpsrc.src", "README.txt"].indexOf(file.name) != null then continue
     if nameSplit[-1] == "src" and nameSplit.len == 2 then
       srcs.push(nameSplit[0])
     else if file.is_binary then
@@ -1528,9 +1528,10 @@ init = function()
   comp.touch(DATA_PATH, "README.txt")
   readme = comp.File(DATA_PATH + "/README.txt")
   if isFirstRun then print("Created <b>" + DATA_PATH + "/README.txt")
+  // Write README every program run so it is always correct and available
   lines = ["Grey Shell v" + _GSH_VERSION_ + "\n"]
-  lines.push("Create any user scripts you want inside the /scripts folder in this directory")
-  lines.push("If a file ending in .src is found, it will be built into a binary usable by Gsh")
+  lines.push("Create any user scripts you want inside the /scripts folder")
+  lines.push("If a .src file is found with no matching binary, it will be built into a binary usable by Gsh")
   lines.push("Then you can use the command anywhere in Gsh, and can even override default commands")
   lines.push("\n* User script files must contain a main function with the same name as the file")
   lines.push("  Example: If the file is `hack.src` then it must contain a function named `hack`")
@@ -1538,13 +1539,13 @@ init = function()
   lines.push("\n* The main function MUST return a string - even if it is empty like """"")
   lines.push("  This is the only way for Gsh to communicate with user scripts")
   lines.push("\nFor Gsh usage and command info, run the `man` command in Gsh")
-  lines.push("User-made man pages can be added as well, check out `" + DATA_PATH +"/man/example` for an example")
+  lines.push("User-made man pages can be added as well, check out `" + DATA_PATH +"/man/_example`")
   lines.push("\nGlobal options and environment variables are saved to `.gshrc` in this directory")
   lines.push("You can either add variables manually, or use the `export` command in Gsh")
   readme.set_content(lines.join("\n"))
 
-  // Create example man page
   if isFirstRun then
+    // Create example man page
     comp.touch(DATA_PATH + "/man", "_example")
     example = comp.File(DATA_PATH + "/man/_example")
     lines = ["DESCRIPTION"]
@@ -1555,6 +1556,16 @@ init = function()
     lines.push("example /etc/passwd")
     lines.push("example -v /etc/passwd")
     example.set_content(lines.join("\n"))
+    print("Created example manual page at <b>" + DATA_PATH + "/man/_example")
+
+    // Create example user script .src file
+    comp.touch(DATA_PATH + "/scripts", "_example.src")
+    example = comp.File(DATA_PATH + "/scripts/_example.src")
+    lines = ["_example = function()"]
+    lines.push("  return params.join("" "")")
+    lines.push("end function")
+    example.set_content(lines.join("\n"))
+    print("Created example user script at <b>" + DATA_PATH + "/scripts/_example.src")
   end if
 
   // Load env vars and custom prompt from .gshrc
