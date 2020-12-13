@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.1"
+_GSH_VERSION_ = "0.2.2"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -7,9 +7,10 @@ CRYPTO = null
 META = null
 COMMAND_HISTORY = []
 
-// Customizable via .gshrc with GSH_ prepended
+// Customizable via .gshrc *with* GSH_ prepended
 CONFIG = {}
-CONFIG.INPUT_PROMPT = "%USER%@gsh [%CURRENT_PATH%] > "
+CONFIG.INPUT_PROMPT = "%USER%@gsh [%CURRENT_PATH%] >"
+CONFIG.COLOR_INPUT_PROMPT = ""
 CONFIG.AND_OPERATOR = "&&"
 CONFIG.PIPE_OPERATOR = ";"
 CONFIG.MAN_CLEAR_SCREEN = true
@@ -161,13 +162,12 @@ end function
 readConfigFile = function()
   cfgFile = HOST_SHELL.host_computer.File(DATA_PATH + "/.gshrc")
   for line in cfgFile.get_content.split("\n")
-    if line == "" or line[0] == "#" then continue
+    if line.trim == "" or line.trim[0] == "#" then continue
     kv = line.split("=")
     if kv.len == 2 then
       key = kv[0].trim
       val = kv[1].trim
       if key.indexOf("GSH_") == 0 and CONFIG.hasIndex(key[4:]) then
-        val = kv[1] // Do not trim, INPUT_PROMPT has trailing space
         if typeof(val.to_int) == "number" then val = val.to_int
         globals.CONFIG[key[4:]] = val
       else
@@ -257,7 +257,8 @@ createInputStr = function(str)
   for key in dict.indexes
     str = str.replace("%" + key + "%", dict[key])
   end for
-  return "<b></b>" + str + "<b>"
+  if CONFIG.COLOR_INPUT_PROMPT != "" then str = "<color=" + CONFIG.COLOR_INPUT_PROMPT + ">" + str + "</color>"
+  return "<b></b>" + str + " <b>"
 end function
 
 // This is not currently used
@@ -1453,6 +1454,8 @@ command["man"] = function(args)
     lines.push("\nYou can also create your own scripts to be loaded in as usable commands")
     lines.push("These will be available as new commands, or will override built-in Gsh commands with the same name")
     lines.push("Check out <b>" + DATA_PATH + "/README.txt</b> for more information")
+    
+    lines.push("\nIf you would like to create or edit built-in manual pages, create a file in <b>" + DATA_PATH + "/man</b>")
     lines.push("\nTo view usage of a specific command, run <b>man [command]")
     lines.push("To list all available commands, run <b>man -l")
     return lines.join("\n")
