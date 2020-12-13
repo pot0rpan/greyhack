@@ -78,12 +78,28 @@ MAN.whoami = { "d": "print the current user of Gsh" }
 MAN.history = { "u": "history [-c]", "d": "print or clear command history", "e": "history\nhistory -c" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
+// These get replaced for user scripts only
+ILLEGAL_PARAM_CHARS = { "[": "&lsqbr&", "]": "&rsqbr&", ";": "&semi&" }
+
 injectHandlerSrc = function(srcFile)
   commandName = srcFile.name.split(".")[:-1].join(".")
 
+  makeReplaceStr = function()
+    s = ""
+    for char in ILLEGAL_PARAM_CHARS.indexes
+      s = s + ".replace(""" + char + """, """ + ILLEGAL_PARAM_CHARS[char] + """)"
+    end for
+    return s
+  end function
+
   top = "__tmp__ = get_shell.host_computer.File(""" + DATA_PATH + "/.tmp" + """)
 if not __tmp__ then return """ + commandName + ": error communicating with parent, try restarting Gsh""
-__tmp__.set_content("""")"
+__tmp__.set_content("""")
+__i__ = 0
+while __i__ < params.len
+  globals.params[__i__] = params[__i__]" + makeReplaceStr + "
+  __i__ = __i__ + 1
+end while"
 
   bottom = "__tmp__.set_content(" + commandName + ")"
 
@@ -1659,7 +1675,11 @@ parseAndRunCommands = function(input)
       tmpFile = comp.File(DATA_PATH + "/.tmp")
       if not userScriptFile or not tmpFile then continue
 
-      HOST_SHELL.launch(userScriptFile.path, args.join(" "))
+      safeArgs = args.join(" ")
+      for char in ILLEGAL_PARAM_CHARS.indexes
+        safeArgs = safeArgs.replace(char, ILLEGAL_PARAM_CHARS[char])
+      end for
+      HOST_SHELL.launch(userScriptFile.path, safeArgs)
 
       // Read response from .tmp file and clear it
       stdio = tmpFile.get_content
