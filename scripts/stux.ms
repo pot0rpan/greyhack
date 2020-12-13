@@ -1,7 +1,7 @@
 // Util functions
 //-----------------------------------------
 loadLibrary = function(libFileName)
-	paths = [HOST_SHELL.host_computer.current_path,"/lib","/home/guest"]
+	paths = [current_path,"/lib","/home/guest"]
 	for p in paths
 		lib = include_lib(p + "/" + libFileName)
 		if lib then return lib
@@ -13,7 +13,7 @@ end function
 getMetaVersion = function()
   if not globals.meta then globals.meta = loadLibrary("metaxploit.so")
   if not meta then return null
-  paths = [HOST_SHELL.host_computer.current_path, "/lib"]
+  paths = [current_path, "/lib"]
   path = null
 	for p in paths
     _p = p + "/" + "metaxploit.so"
