@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.2"
+_GSH_VERSION_ = "0.2.3"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -76,6 +76,7 @@ MAN.find = { "u": "find <pattern> [start_dir]", "d": "search for files in a dire
 MAN.gzip = { "u": "gzip [-d,k,c] <file>", "d": "compress or expand files", "e": "gzip hack.src" }
 MAN.whoami = { "d": "print the current user of Gsh" }
 MAN.history = { "u": "history [-c]", "d": "print or clear command history", "e": "history\nhistory -c" }
+MAN.take = { "u": "take [path to new folder]", "d": "make a directory and move into it", "e": "take newFolder\ntake /etc/.secret" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -716,7 +717,7 @@ command["rm"] = function(args)
 
   pathFile = args[0]
   isRecursive = 0
-  if args[0] == "-r" then
+  if args[0].lower == "-r" then
     if args.len == 1 then return usageFor("rm")
     isRecursive = 1
     pathFile = args[1]
@@ -1435,6 +1436,12 @@ command["history"] = function(args)
     i = i + 1
   end for
   return lines.join("\n")
+end function
+
+command["take"] = function(args)
+  out = command.mkdir(args)
+  if out.len then return out
+  return command.cd(args)
 end function
 
 command["man"] = function(args)
