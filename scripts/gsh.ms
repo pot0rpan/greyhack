@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.4"
+_GSH_VERSION_ = "0.2.5"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -1142,6 +1142,7 @@ command["ssh"] = function(args)
 
   shell = HOST_SHELL.connect_service(args[1], port, user, password, "ssh")
   if shell then shell.start_terminal
+  return ""
 end function
 
 command["whois"] = function(args)
