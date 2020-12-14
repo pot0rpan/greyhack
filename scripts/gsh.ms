@@ -5,7 +5,7 @@ HOST_SHELL = null
 CURRENT_PATH = null
 CRYPTO = null
 META = null
-COMMAND_HISTORY = []
+HISTORY_SPLIT = ";;"
 
 // Customizable via .gshrc *with* GSH_ prepended
 CONFIG = {}
@@ -16,7 +16,7 @@ CONFIG.PIPE_OPERATOR = ";"
 CONFIG.MAN_CLEAR_SCREEN = true
 
 // Customizable via .gshrc *without* GSH_ prepended
-ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"] }
+ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"], "HISTFILE": DATA_PATH + "/.gsh_history" }
 
 // Populated at program start with files in DATA_PATH/scripts
 USER_COMMANDS = []
@@ -1424,15 +1424,16 @@ command["whoami"] = function(_)
 end function
 
 command["history"] = function(args)
+  histFile = HOST_SHELL.host_computer.File(ENV.HISTFILE)
   if args.len and args[0] == "-c" then
-    globals.COMMAND_HISTORY = []
+    histFile.set_content("")
     return "History deleted"
   end if
 
   i = 1
   lines = []
-  for comm in COMMAND_HISTORY
-    lines.push(i + "  " + comm)
+  for line in histFile.get_content.split("\n")
+    lines.push(i + "  " + line.replace(HISTORY_SPLIT, "  "))
     i = i + 1
   end for
   return lines.join("\n")
@@ -1529,6 +1530,7 @@ init = function()
   comp.touch(DATA_PATH, ".tmp")
   comp.touch(DATA_PATH + "/scripts", ".tmpsrc.src")
   comp.touch(DATA_PATH, ".gshrc")
+  comp.touch(DATA_PATH, ".gsh_history")
 
   // Populate .gshrc if first run
   if isFirstRun then
@@ -1608,22 +1610,24 @@ init = function()
 end function
 
 parseHistoryUsage = function(input)
-  if not input.len or not COMMAND_HISTORY.len then return ""
+  histFile = HOST_SHELL.host_computer.File(ENV.HISTFILE)
+  lines = histFile.get_content.split("\n")
+  if not input.len or not lines.len then return ""
   if input.len < 1 then
     print("Invalid history usage, refer to manual")
     return ""
   end if
   if input == "!!" then
     // Last command
-    return COMMAND_HISTORY[-1]
+    return lines[-1].split(HISTORY_SPLIT)[-1]
   else if input.len > 2 and input[1] == "-" and typeof(input[2:].to_int) == "number" then
     // Last command - n
     n = input[2:].to_int
-    if COMMAND_HISTORY.len >= n then return COMMAND_HISTORY[n * -1]
+    if lines.len >= n then return lines[n * -1].split(HISTORY_SPLIT)[-1]
   else if typeof(input[1:].to_int) == "number" then
     // Command n
     n = input[1:].to_int - 1
-    if COMMAND_HISTORY.hasIndex(n) then return COMMAND_HISTORY[n]
+    if lines.hasIndex(n) then return lines[n].split(HISTORY_SPLIT)[-1]
   end if
   return ""
 end function
@@ -1706,12 +1710,16 @@ parseAndRunCommands = function(input)
 end function
 
 run = function()
+  histFile = HOST_SHELL.host_computer.File(ENV.HISTFILE)
   while 1
     inputStr = user_input(createInputStr(CONFIG.INPUT_PROMPT))
     if inputStr.len and inputStr[0] == "!" then inputStr = parseHistoryUsage(inputStr)
     if not inputStr.len then continue
 
-    COMMAND_HISTORY.push(inputStr)
+    newHist = histFile.get_content
+    if newHist != "" then newHist = newHist + "\n"
+    newHist = newHist + current_date + HISTORY_SPLIT + inputStr
+    histFile.set_content(newHist)
     if inputStr == "help" then inputStr = "man"
     for anded in inputStr.trim.split(CONFIG.AND_OPERATOR.replace("?", "\?"))
       parseAndRunCommands(anded.trim)
