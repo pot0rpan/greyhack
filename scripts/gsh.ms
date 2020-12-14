@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.3"
+_GSH_VERSION_ = "0.2.4"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -828,7 +828,7 @@ command["userdel"] = function(args)
 end function
 
 command["md5"] = function(args)
-  if not args.len then return "<b>Usage: md5 [opt: -d] [string]"
+  if not args.len then return usageFor("md5")
   if args.indexOf("-d") != null then
     if not CRYPTO then return "md5: crypto.so not found"
     print("<b> ") // Spacing so input is not overwritten by progress bar
@@ -860,7 +860,7 @@ command["echo"] = function(args)
 end function
 
 command["cd"] = function(args)
-  if not args.len then return "cd: no path provided"
+  if not args.len then return usageFor("cd")
   path = args[0]
   if path.len and path[0] == "/" then
     // Absolute path input
@@ -966,7 +966,7 @@ end function
 
 // Network commands
 command["iwlist"] = function(args)
-  if not args.len then return "<b>Usage: iwlist [net device]\nExample: iwlist wlan0"
+  if not args.len then return usageFor("iwlist")
   devices = HOST_SHELL.host_computer.wifi_networks(args[0])
   validDevice = ["wlan0", "eth0"].indexOf(args[0]) != null
   if not validDevice or (validDevice and not devices) then return "iwlist: Network device not found"
