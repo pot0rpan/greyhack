@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.6"
+_GSH_VERSION_ = "0.2.7"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -9,8 +9,7 @@ HISTORY_SPLIT = ";;"
 
 // Customizable via .gshrc *with* GSH_ prepended
 CONFIG = {}
-CONFIG.INPUT_PROMPT = "%USER%@gsh [%CURRENT_PATH%] >"
-CONFIG.COLOR_INPUT_PROMPT = ""
+CONFIG.INPUT_PROMPT = "<color=white><b>%USER%@gsh</b> [%CURRENT_PATH%] ></color>"
 CONFIG.AND_OPERATOR = "&&"
 CONFIG.PIPE_OPERATOR = ";"
 CONFIG.MAN_CLEAR_SCREEN = true
@@ -182,9 +181,9 @@ readConfigFile = function()
   for line in cfgFile.get_content.split("\n")
     if line.trim == "" or line.trim[0] == "#" then continue
     kv = line.split("=")
-    if kv.len == 2 then
+    if kv.len >= 2 then
       key = kv[0].trim
-      val = kv[1].trim
+      val = kv[1:].join("=").trim // Allow `=` in values (colors in INPUT_PROMPT)
       if key.indexOf("GSH_") == 0 and CONFIG.hasIndex(key[4:]) then
         if typeof(val.to_int) == "number" then val = val.to_int
         globals.CONFIG[key[4:]] = val
@@ -275,7 +274,6 @@ createInputStr = function(str)
   for key in dict.indexes
     str = str.replace("%" + key + "%", dict[key])
   end for
-  if CONFIG.COLOR_INPUT_PROMPT != "" then str = "<color=" + CONFIG.COLOR_INPUT_PROMPT + ">" + str + "</color>"
   return "<b></b>" + str + " <b>"
 end function
 
@@ -1780,6 +1778,6 @@ run = function()
 end function
 
 
-print("<smallcaps><size=115%><b>Gsh</b></size></smallcaps> v" + _GSH_VERSION_ + " by Pot")
+print("<color=white><smallcaps><size=115%><b>Gsh</b></size></smallcaps> v" + _GSH_VERSION_ + " by Pot")
 init
 run
