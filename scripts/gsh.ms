@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.5"
+_GSH_VERSION_ = "0.2.6"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -77,6 +77,7 @@ MAN.gzip = { "u": "gzip [-d,k,c] <file>", "d": "compress or expand files", "e": 
 MAN.whoami = { "d": "print the current user of Gsh" }
 MAN.history = { "u": "history [-c]", "d": "print or clear command history", "e": "history\nhistory -c" }
 MAN.take = { "u": "take [path to new folder]", "d": "make a directory and move into it", "e": "take newFolder\ntake /etc/.secret" }
+MAN.curl = { "u": "curl <protocol>://<user>:<pass>@<host>[:<port>]<path>\nProtocol must be <b>ssh</b> or <b>ftp</b>\nHost can be any valid IP or URL\nPort can be omitted if it is the default ssh or ftp port", "d": "transfer file data from a server", "e": "curl ssh://root:pass@1.1.1.1/etc/passwd\ncurl ftp://root:pass@www.website.com/Public/htdocs/website.html\ncurl ftp://root:pass@1.1.1.1:420/etc/passwd" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -1444,6 +1445,56 @@ command["take"] = function(args)
   out = command.mkdir(args)
   if out.len then return out
   return command.cd(args)
+end function
+
+command["curl"] = function(args)
+  if args.len != 1 or [3,4].indexOf(args[0].split(":").len) == null then return usageFor("curl")
+  str = args[0]
+  service = str.split("://")[0]
+  user = str.split("://")[1].split(":")[0]
+  pass = str.split("://")[1].split(":")[1].split("@")[0]
+  ip = null
+  port = 22
+  if service == "ftp" then port = 21
+  path = null
+
+  ipPortPath = str.split("://")[1].split(":")[1:].join(":").split("@")[1]
+
+  if ipPortPath.split(":").len == 1 then
+    // <IP><path>
+    ip = ipPortPath.split("/")[0]
+  else
+    // <IP>:<port><path>
+    ip = ipPortPath.split("/")[0].split(":")[0]
+    port = ipPortPath.split("/")[0].split(":")[1].to_int
+  end if
+
+  if not is_valid_ip(ip) then
+    if is_valid_ip(nslookup(ip)) then
+      ip = nslookup(ip)
+    else if is_valid_ip(nslookup("www." + ip)) then
+      ip = nslookup("www." + ip)
+    else
+      return "curl: invalid host, must be a valid IP or URL with the specified port open"
+    end if
+  end if
+
+  path = ipPortPath.split("/")
+  path[0] = "" // Replace ip with "" to get leading / for /original/path
+  path = path.join("/")
+
+  print([service,user,pass,ip,port,path].join("  "))
+
+  remote = HOST_SHELL.connect_service(ip, port, user, pass, service)
+  if not remote then return "curl: could not connect to server"
+
+  targetFile = remote.host_computer.File(path)
+  if not targetFile then return "curl: file not found"
+  if targetFile.is_folder then return "curl: file is a folder"
+  if targetFile.is_binary then return "curl: file is binary"
+  if not targetFile.has_permission("r") then return "curl: can't read file, permission denied"
+
+  return targetFile.get_content
 end function
 
 command["man"] = function(args)
