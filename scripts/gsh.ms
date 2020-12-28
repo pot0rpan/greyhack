@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.7"
+_GSH_VERSION_ = "0.2.8"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -102,7 +102,9 @@ while __i__ < params.len
   __i__ = __i__ + 1
 end while"
 
-  bottom = "__tmp__.set_content(" + commandName + ")"
+  bottom = "__return__ = " + commandName + "
+  if typeof(__return__) != ""string"" then __return__ = """"
+  __tmp__.set_content(__return__)"
 
   return top + "\n\n" + srcFile.get_content + "\n\n" + bottom
 end function
@@ -195,6 +197,27 @@ readConfigFile = function()
   end for
 end function
 
+verifyUserScript = function(srcFile)
+  name = srcFile.name.split(".src")[0]
+
+  for line in srcFile.get_content.split("\n")
+    nameIx = line.trim.indexOf(name)
+    equalIx = line.trim.indexOf("=")
+    funcIx = line.trim.indexOf("function")
+    
+    if nameIx != null and equalIx != null and funcIx != null then
+      if nameIx == 0 and nameIx < equalIx and equalIx < funcIx then
+        return true
+      end if
+    end if
+  end for
+
+  print("Invalid user script file found: <b>" + srcFile.name)
+  print("File <i>must</i> contain a function named <b>" + name + "</b> to be called by Gsh")
+  print("Check out <b>" + DATA_PATH + "/README.txt</b> for more information")
+  return false
+end function
+
 loadUserScripts = function()
   scriptsPath = DATA_PATH + "/scripts"
   scriptsDir = HOST_SHELL.host_computer.File(scriptsPath)
@@ -214,11 +237,13 @@ loadUserScripts = function()
   // If src file found but no binary yet, build it
   for src in srcs
     if bins.indexOf(src) == null then
+      srcFile = HOST_SHELL.host_computer.File(scriptsPath + "/" + src + ".src")
+
+      if not verifyUserScript(srcFile) then continue
       print("Found new user script, building <b>" + src + ".src")
 
       // Copy content to temp file to inject handler code
       tmpFile = HOST_SHELL.host_computer.File(scriptsPath + "/.tmpsrc.src")
-      srcFile = HOST_SHELL.host_computer.File(scriptsPath + "/" + src + ".src")
       tmpFile.set_content(injectHandlerSrc(srcFile))
 
       result = HOST_SHELL.build(tmpFile.path, scriptsPath)
@@ -1499,22 +1524,28 @@ command["man"] = function(args)
   if CONFIG.MAN_CLEAR_SCREEN then clear_screen
   if not args.len then
     lines = ["<align=center><b>GSH MANUAL v" + _GSH_VERSION_]
-    lines.push("Gsh works just like the normal terminal,")
+    lines.push("Gsh works just like the normal Grey Hack terminal.")
     lines.push("All script based commands are implemented with the same or similar usage.")
     lines.push("However, there are a few key differences from the normal terminal:")
     
+    // Pipe
     lines.push("\n+ The <b>pipe</b> operator <b>" + CONFIG.PIPE_OPERATOR + "</b> redirects output of the previous command to the input of the next.")
     lines.push("<b></b>  This means you can leave off certain arguments to commands and have them read from the previous output.")
     lines.push("<b></b>  Example: <b>echo ""gsh"" " + CONFIG.PIPE_OPERATOR + " md5 " + CONFIG.PIPE_OPERATOR + " tee /etc/passwd")
     
-    lines.push("\n+ The <b>and</b> operator <b>" + CONFIG.AND_OPERATOR + "</b> runs commands separately, one after the other")
+    // And
+    lines.push("\n+ The <b>and</b> operator <b>" + CONFIG.AND_OPERATOR + "</b> runs commands separately, one after the other.")
+    lines.push("<b></b>  Note: Failed commands <b>will not</b> break the command chain like they normally would.")
     lines.push("<b></b>  Example: <b>mkdir new " + CONFIG.AND_OPERATOR + " cd new")
 
+    // ! History
     lines.push("\n+ The <b>!</b> character runs previous commands from the command history")
     lines.push("<b></b>  Run the <b>history</b> command to see command history, then:")
     lines.push("<b></b>  Use <b>!n</b> to run command number <i>n</i> from history")
     lines.push("<b></b>  Use <b>!-n</b> to run the <i>nth</i> from last command from history")
     lines.push("<b></b>  Use <b>!!</b> to run the most recent command (same as !-1)")
+
+    lines.push("\n- The up arrow does not work inside Gsh, use the history usage above instead")
     
     lines.push("\n+ Variables are supported, use percent sign <b>%</b> to denote a variable getter")
     lines.push("<b></b>  Example: <b>ME=pot " + CONFIG.AND_OPERATOR + " echo ""Hello, %ME""")
@@ -1522,6 +1553,9 @@ command["man"] = function(args)
     lines.push("<b></b>  This will save the variable in <b>.gshrc</b> for future usage")
     lines.push("<b></b>  Example: <b>export ME=pot")
     lines.push("<b></b>  Run the command `env` from Gsh to list all variables in the session")
+
+    lines.push("\n- Tab completion does <b>not</b> work inside Gsh")
+    lines.push("<b></b>  Something similar <i>may</i> be implemented in the future")
 
     lines.push("\nThe <b>pipe</b> and <b>and</b> characters can be customized in <b>.gshrc")
 
