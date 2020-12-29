@@ -2,7 +2,7 @@ DB = { "name": 0, "_stringify": 0, "_parse": 0 }
 DB.index = "id"
 DB.comp = get_shell.host_computer
 DB.ROOT_DIR = "/etc/DB"
-DB.MAX_FILE_CHARS = 50000
+DB.MAX_FILE_CHARS = 70000
 
 // Private methods ------------------------------------
 DB._cloneObj = function(obj)
@@ -264,10 +264,13 @@ getRandomIp = function()
 	return ip
 end function
 
+getTime = function()
+  return current_date.split(" ")[1]
+end function
+
 scanForPlayers = function()
-  currentTime = current_date.split(" ")[1]
-  print("[" + currentTime + "] Scanning saved IPs...")
   targets = db.findMany({})
+  print("[" + getTime + "] Checking " + targets.len + " saved IPs...")
 
   // Look for changes in all saved IPs' LANs
   for target in targets
@@ -284,7 +287,7 @@ scanForPlayers = function()
 
       for lan in longer
         if shorter.indexOf(lan) == null then
-          db.updateOne({ "ip": target.ip }, { "playerLan": lan, "lans": longer })
+          db.updateOne({ "ip": target.ip }, { "playerLan": lan, "lans": currentLans })
           verb = "LEFT"
           if shorter == target.lans then verb = "JOINED"
           user_input("<color=red>PLAYER " + verb + ": " + target.ip + "->" + lan)
@@ -296,7 +299,6 @@ scanForPlayers = function()
 end function
 
 scanNewIp = function(ip)
-  print("Scanning new IP...")
   lans = getLans(ip)
   if lans.len then db.insertOne({ "ip": ip, "lans": lans, "playerLan": "" })
 end function
@@ -351,6 +353,7 @@ if choice == 1 then
   while 1
     scanForPlayers
 
+    print("[" + getTime + "] Scanning " + numNewScans + " new IPs...")
     if numNewScans == 1 then
       scanNewIp(getRandomIp)
     else if numNewScans > 0 then
