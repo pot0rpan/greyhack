@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.8"
+_GSH_VERSION_ = "0.2.9"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -77,6 +77,7 @@ MAN.whoami = { "d": "print the current user of Gsh" }
 MAN.history = { "u": "history [-c]", "d": "print or clear command history", "e": "history\nhistory -c" }
 MAN.take = { "u": "take [path to new folder]", "d": "make a directory and move into it", "e": "take newFolder\ntake /etc/.secret" }
 MAN.curl = { "u": "curl <protocol>://<user>:<pass>@<host>[:<port>]<path>\nProtocol must be <b>ssh</b> or <b>ftp</b>\nHost can be any valid IP or URL\nPort can be omitted if it is the default ssh or ftp port", "d": "transfer file data from a server", "e": "curl ssh://root:pass@1.1.1.1/etc/passwd\ncurl ftp://root:pass@www.website.com/Public/htdocs/website.html\ncurl ftp://root:pass@1.1.1.1:420/etc/passwd" }
+MAN.exec = { "u": "exec [code]", "d": "execute arbitrary code, with multiline editor if none supplied", "e": "exec print(user_bank_number)\nexec" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -1518,6 +1519,41 @@ command["curl"] = function(args)
   if not targetFile.has_permission("r") then return "curl: can't read file, permission denied"
 
   return targetFile.get_content
+end function
+
+command["exec"] = function(args)
+  code = args.join(" ")
+  // Allow multi-line if no code supplied in args
+  if code == "" then
+    line = ""
+    while 1
+      line = user_input("><b> </b>")
+      if line == "" then break
+      code = code + "\n" + line
+    end while
+  end if
+
+  comp = HOST_SHELL.host_computer
+
+  // Create temp src file
+  comp.touch(DATA_PATH + "/scripts", ".tmpsrc.src")
+  tmp = comp.File(DATA_PATH + "/scripts/.tmpsrc.src")
+  if not tmp then return "exec: could not create tmp file"
+
+  // Set src content, build, clear src content
+  tmp.set_content(code)
+  err = HOST_SHELL.build(tmp.path, parent_path(tmp.path))
+  tmp.set_content("")
+  if err.len then return "exec: " + err.replace("<color=red>", "")
+
+  // Run
+  HOST_SHELL.launch(tmp.path[:-4])
+
+  // Clear both files
+  tmp.set_content("0")
+  HOST_SHELL.build(tmp.path, parent_path(tmp.path))
+  tmp.set_content("")
+  return ""
 end function
 
 command["man"] = function(args)
