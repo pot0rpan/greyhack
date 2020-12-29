@@ -70,9 +70,9 @@ end function
 
 // (section) [perms]@[IP-LAN]
 // > _
-userInputStr = function(section, ip, lan, perms)
+userInputStr = function(section, ip, lan = null, perms = null)
   sectionStr = _blue("(" + section.lower + ")")
-  if not (ip and lan) then
+  if not ip and not lan then
     lan = HOST_SHELL.host_computer.local_ip
   end if
   if ip then
@@ -998,7 +998,7 @@ parseReuseCommand = function(command)
   return command
 end function
 
-getUserInput = function(section, ip, lan, perms)
+getUserInput = function(section, ip, lan = null, perms = null)
   command = parseReuseCommand(user_input(userInputStr(section, ip, lan, perms)))
   appendCommandHistory(section, command)
   return command
@@ -1056,6 +1056,11 @@ executeCode = function(code)
   tmp.set_content("0")
   HOST_SHELL.build(tmp.path, "/home/guest")
   tmp.set_content("")
+end function
+
+printTargetInfo = function(ip, objs)
+  if ip then nmap(ip)
+  if objs and objs.len then printObjects(objs)
 end function
 
 // Loops and handlers
@@ -1165,12 +1170,9 @@ runRemote = function(target, objs)
   if not get_router(ip) then return error("Could not connect to router at " + ip)
   command = ""
   objects = []
+  if objs then objects = objs
 
-  nmap(ip)
-  if objs then
-    printObjects(objs)
-    objects = objs
-  end if
+  printTargetInfo(ip, objects)
 
   while command != "exit" and command != "back"
     comm = command.split(" ")[0].lower
@@ -1198,6 +1200,8 @@ runRemote = function(target, objs)
     else if comm == "loot" then
       routerOnly = user_input(_white("Also hack open ports? y/n > ")).lower != "y"
       objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
+    else if comm == "info" then
+      printTargetInfo(ip, objects)
     end if
 
     command = getUserInput("Remote", ip)
@@ -1211,10 +1215,9 @@ runLocal = function(objs)
   commands = UNIVERSAL_COMMANDS + LOCAL_COMMANDS + FILE_COMMANDS + COMP_COMMANDS + SHELL_COMMANDS
   command = ""
   objects = []
-  if objs then
-    printObjects(objs, true)
-    objects = objs
-  end if
+  if objs then objects = objs
+
+  printTargetInfo(null, objects)
 
   while command != "exit" and command != "back"
     comm = command.split(" ")[0].lower
@@ -1245,6 +1248,8 @@ runLocal = function(objs)
       end if
     else if comm == "exec" then
       executeCode(args)
+    else if comm == "info" then
+      printTargetInfo(null, objects)
     end if
 
     command = getUserInput("Local", null, null, guessPerms(HOST_SHELL))
@@ -1723,134 +1728,157 @@ renameFile = function(rootDir, args)
 end function
 
 showUniqueFiles = function(rootDir)
-  getDefaultFilePaths = function()
-    // These are all the files that *may* be on a computer by default
-    defaults = []
-    defaults.push("/etc")
-    defaults.push("/etc/passwd")
-    defaults.push("/etc/xorg.conf")
-    defaults.push("/etc/fstab")
+  // These are all the files that *may* be on a computer by default
+  defaults = []
+  defaults.push("/etc")
+  defaults.push("/etc/passwd")
+  defaults.push("/etc/xorg.conf")
+  defaults.push("/etc/fstab")
+  defaults.push("/lib")
+  defaults.push("/lib/kernel_module.so")
+  defaults.push("/lib/kernel_router.so")
+  defaults.push("/lib/init.so")
+  defaults.push("/lib/net.so")
+  defaults.push("/lib/crypto.so")
+  defaults.push("/lib/libhttp.so")
+  defaults.push("/lib/libftp.so")
+  defaults.push("/lib/libssh.so")
+  defaults.push("/lib/libsql.so")
+  defaults.push("/lib/libsmtp.so")
+  defaults.push("/sys")
+  defaults.push("/sys/xorg.sys")
+  defaults.push("/sys/config.sys")
+  defaults.push("/sys/network.cfg")
+  defaults.push("/root")
+  defaults.push("/root/Desktop")
+  defaults.push("/root/Downloads")
+  defaults.push("/root/Config")
+  defaults.push("/root/Config/Mail.txt")
+  defaults.push("/root/Config/Bank.txt")
+  defaults.push("/root/StudentsViewer.exe")
+  defaults.push("/root/PoliceRecord.exe")
+  defaults.push("/root/trafficNetwork")
+  defaults.push("/root/.Trash")
+  defaults.push("/home")
+  defaults.push("/var")
+  defaults.push("/var/system.log")
+  defaults.push("/bin")
+  defaults.push("/bin/aircrack")
+  defaults.push("/bin/aireplay")
+  defaults.push("/bin/airmon")
+  defaults.push("/bin/build")
+  defaults.push("/bin/cat")
+  defaults.push("/bin/cd")
+  defaults.push("/bin/chgrp")
+  defaults.push("/bin/chmod")
+  defaults.push("/bin/chown")
+  defaults.push("/bin/cp")
+  defaults.push("/bin/ftp")
+  defaults.push("/bin/groupadd")
+  defaults.push("/bin/groupdel")
+  defaults.push("/bin/groups")
+  defaults.push("/bin/ifconfig")
+  defaults.push("/bin/iwconfig")
+  defaults.push("/bin/iwlist")
+  defaults.push("/bin/kill")
+  defaults.push("/bin/ls")
+  defaults.push("/bin/mkdir")
+  defaults.push("/bin/mv")
+  defaults.push("/bin/nslookup")
+  defaults.push("/bin/passwd")
+  defaults.push("/bin/ping")
+  defaults.push("/bin/ps")
+  defaults.push("/bin/pwd")
+  defaults.push("/bin/reboot")
+  defaults.push("/bin/rm")
+  defaults.push("/bin/rmdir")
+  defaults.push("/bin/ssh")
+  defaults.push("/bin/sudo")
+  defaults.push("/bin/touch")
+  defaults.push("/bin/useradd")
+  defaults.push("/bin/userdel")
+  defaults.push("/bin/whois")
+  defaults.push("/bin/EmployeesViewer.exe")
+  defaults.push("/bin/StudentsViewer.exe")
+  defaults.push("/usr")
+  defaults.push("/usr/bin")
+  defaults.push("/usr/bin/FileExplorer.exe")
+  defaults.push("/usr/bin/Terminal.exe")
+  defaults.push("/usr/bin/Mail.exe")
+  defaults.push("/usr/bin/Browser.exe")
+  defaults.push("/usr/bin/Notepad.exe")
+  defaults.push("/usr/bin/Settings.exe")
+  defaults.push("/usr/bin/LogViewer.exe")
+  defaults.push("/usr/bin/CodeEditor.exe")
+  defaults.push("/usr/bin/Map.exe")
+  defaults.push("/usr/bin/Manual.exe")
+  defaults.push("/usr/bin/ScanLan.exe")
+  defaults.push("/boot")
+  defaults.push("/boot/System.map")
+  defaults.push("/boot/initrd.img")
+  defaults.push("/boot/kernel.img")
+  defaults.push("/server")
+  defaults.push("/server/httpd")
+  defaults.push("/server/ftpd")
+  defaults.push("/server/sshd")
+  defaults.push("/server/accountsd")
+  defaults.push("/server/studentsd")
+  defaults.push("/server/employeesd")
+  defaults.push("/server/encode.src")
+  defaults.push("/server/decode.bin")
+  defaults.push("/server/conf")
+  defaults.push("/server/conf/students.db")
+  defaults.push("/server/conf/employees.db")
+  defaults.push("/server/conf/account.db")
+  defaults.push("/server/conf/httpd.conf")
+  defaults.push("/server/conf/ftpd.conf")
+  defaults.push("/server/conf/sshd.conf")
+  defaults.push("/server/conf/Transactions")
+  defaults.push("/Public")
+  defaults.push("/Public/htdocs")
+  defaults.push("/Public/htdocs/website.html")
+  defaults.push("/Public/htdocs/downloads")
+  defaults.push("/Public/Downloads")
 
-    defaults.push("/lib")
-    defaults.push("/lib/kernel_module.so")
-    defaults.push("/lib/kernel_router.so")
-    defaults.push("/lib/init.so")
-    defaults.push("/lib/net.so")
-    defaults.push("/lib/crypto.so")
-    defaults.push("/lib/libhttp.so")
-    defaults.push("/lib/libftp.so")
-    defaults.push("/lib/libssh.so")
-    defaults.push("/lib/libsql.so")
-    defaults.push("/lib/libsmtp.so")
+  homes = []
+  homes.push("StudentsViewer.exe")
+  homes.push("Desktop")
+  homes.push("Desktop/File Explorer")
+  homes.push("Desktop/Terminal")
+  homes.push("Desktop/Map")
+  homes.push("Desktop/Mail")
+  homes.push("Desktop/Browser")
+  homes.push("Desktop/Notepad")
+  homes.push("Desktop/Manual")
+  homes.push("Desktop/CodeEditor")
+  homes.push("Downloads")
+  homes.push("Config")
+  homes.push("Config/Mail.txt")
+  homes.push("Config/Bank.txt")
+  homes.push("Config/Browser.txt")
+  homes.push(".Trash")
+  homes.push("StudentsViewer.exe")
+  homes.push("PoliceRecord.exe")
+  homes.push("trafficNetwork")
 
-    defaults.push("/sys")
-    defaults.push("/sys/xorg.sys")
-    defaults.push("/sys/config.sys")
-    defaults.push("/sys/network.cfg")
-
-    defaults.push("/root")
-    defaults.push("/root/Desktop")
-    defaults.push("/root/Downloads")
-    defaults.push("/root/Config")
-    defaults.push("/root/StudentsViewer.exe")
-    defaults.push("/root/.Trash")
-
-    defaults.push("/home")
-    defaults.push("/home/root")
-    defaults.push("/home/root/Config")
-    defaults.push("/home/guest")
-    defaults.push("/home/guest/Desktop")
-    defaults.push("/home/guest/Downloads")
-    defaults.push("/home/guest/Config")
-    defaults.push("/home/guest/.Trash")
-
-    defaults.push("/var")
-    defaults.push("/var/system.log")
-
-    defaults.push("/bin")
-    defaults.push("/bin/aircrack")
-    defaults.push("/bin/aireplay")
-    defaults.push("/bin/airmon")
-    defaults.push("/bin/build")
-    defaults.push("/bin/cat")
-    defaults.push("/bin/cd")
-    defaults.push("/bin/chgrp")
-    defaults.push("/bin/chmod")
-    defaults.push("/bin/chown")
-    defaults.push("/bin/cp")
-    defaults.push("/bin/ftp")
-    defaults.push("/bin/groupadd")
-    defaults.push("/bin/groupdel")
-    defaults.push("/bin/groups")
-    defaults.push("/bin/ifconfig")
-    defaults.push("/bin/iwconfig")
-    defaults.push("/bin/iwlist")
-    defaults.push("/bin/kill")
-    defaults.push("/bin/ls")
-    defaults.push("/bin/mkdir")
-    defaults.push("/bin/mv")
-    defaults.push("/bin/nslookup")
-    defaults.push("/bin/passwd")
-    defaults.push("/bin/ping")
-    defaults.push("/bin/ps")
-    defaults.push("/bin/pwd")
-    defaults.push("/bin/reboot")
-    defaults.push("/bin/rm")
-    defaults.push("/bin/rmdir")
-    defaults.push("/bin/ssh")
-    defaults.push("/bin/sudo")
-    defaults.push("/bin/touch")
-    defaults.push("/bin/useradd")
-    defaults.push("/bin/userdel")
-    defaults.push("/bin/whois")
-    defaults.push("/bin/EmployeesViewer.exe")
-    defaults.push("/bin/StudentsViewer.exe")
-
-    defaults.push("/usr")
-    defaults.push("/usr/bin")
-    defaults.push("/usr/bin/FileExplorer.exe")
-    defaults.push("/usr/bin/Terminal.exe")
-    defaults.push("/usr/bin/Mail.exe")
-    defaults.push("/usr/bin/Browser.exe")
-    defaults.push("/usr/bin/Notepad.exe")
-    defaults.push("/usr/bin/Settings.exe")
-    defaults.push("/usr/bin/LogViewer.exe")
-    defaults.push("/usr/bin/CodeEditor.exe")
-    defaults.push("/usr/bin/Map.exe")
-    defaults.push("/usr/bin/Manual.exe")
-    defaults.push("/usr/bin/ScanLan.exe")
-
-    defaults.push("/boot")
-    defaults.push("/boot/System.map")
-    defaults.push("/boot/initrd.img")
-    defaults.push("/boot/kernel.img")
-
-    defaults.push("/server")
-    defaults.push("/server/studentsd")
-    defaults.push("/server/httpd")
-    defaults.push("/server/ftpd")
-    defaults.push("/server/employeesd")
-    defaults.push("/server/conf")
-    defaults.push("/server/conf/students.db")
-    defaults.push("/server/conf/employees.db")
-    defaults.push("/server/conf/httpd.conf")
-    defaults.push("/server/conf/ftpd.conf")
-
-    defaults.push("/Public")
-    defaults.push("/Public/htdocs")
-    defaults.push("/Public/htdocs/website.html")
-    defaults.push("/Public/htdocs/downloads")
-    defaults.push("/Public/Downloads")
-    return defaults
-  end function
-
-  defaultPaths = getDefaultFilePaths
   systemFiles = dirSearch(rootDir)
   systemPaths = []
+  found = false
 
   for file in systemFiles
-    if defaultPaths.indexOf(file.obj.path) == null then print("[+] " + file.obj.path)
+    if defaults.indexOf(file.obj.path) == null then
+      // Check if home
+      path = file.obj.path
+      if path.indexOf("/home/") == 0 then
+        if path.split("/").len <= 3 then continue // /home/<user>
+        homePath = path.split("/")[3:].join("/")
+        if homes.indexOf(homePath) != null then continue // Known home file
+      end if
+      found = true
+      print("[+] " + path)
+    end if
   end for
+  if not found then print(_white("No unique files found"))
 end function
 
 // Computer commands
@@ -2182,6 +2210,7 @@ MAIN_COMMANDS.push({ "title": "ssh [user] [pass] [IP]", "desc": "Get shell on re
 MAIN_COMMANDS.push({ "title": "rshell [shell id?]", "desc": "Show or use available reverse shells" })
 
 REMOTE_COMMANDS = [{ "title": "Remote Commands:" }]
+REMOTE_COMMANDS.push({ "title": "info", "desc": "Show target info and exploit objects obtained" })
 REMOTE_COMMANDS.push({ "title": "nmap", "desc": "Basic nmap scan with some extra info" })
 REMOTE_COMMANDS.push({ "title": "whois", "desc": "Show whois info" })
 REMOTE_COMMANDS.push({ "title": "hack [sub-router lan or port]", "desc": "Scan port for vulnerabilities" })
@@ -2190,6 +2219,7 @@ REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object
 REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack creds from machines connected to router" })
 
 LOCAL_COMMANDS = [{ "title": "Local Commands:" }]
+LOCAL_COMMANDS.push({ "title": "info", "desc": "Show target info and objects obtained" })
 LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabilities" })
 LOCAL_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
