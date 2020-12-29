@@ -460,7 +460,6 @@ decipher = function(str)
   end if
 end function
 
-
 nmap = function(ip, hubLans)
   buildPortStr = function(hub, port, lan)
     num = port.port_number
@@ -1026,6 +1025,39 @@ rshell = function(args)
   end if
 end function
 
+executeCode = function(code)
+  // Allow multi-line if no code supplied in args
+  if code == "" then
+    line = ""
+    while 1
+      line = user_input(_white(_bold("> ")))
+      if line == "" then break
+      code = code + "\n" + line
+    end while
+  end if
+
+  comp = HOST_SHELL.host_computer
+
+  // Create temp src file
+  comp.touch("/home/guest", ".stuxtmp.src")
+  tmp = comp.File("/home/guest/.stuxtmp.src")
+  if not tmp then return error("Could not create tmp file")
+
+  // Set src content, build, clear src content
+  tmp.set_content(code)
+  err = HOST_SHELL.build(tmp.path, "/home/guest")
+  tmp.set_content("")
+  if err.len then return error("Build error: " + err)
+
+  // Run
+  HOST_SHELL.launch("/home/guest/.stuxtmp")
+
+  // Clear both files
+  tmp.set_content("0")
+  HOST_SHELL.build(tmp.path, "/home/guest")
+  tmp.set_content("")
+end function
+
 // Loops and handlers
 //-----------------------------------------
 runMain = function(command)
@@ -1211,6 +1243,8 @@ runLocal = function(objs)
       else
         error("Incorrect user or password")
       end if
+    else if comm == "exec" then
+      executeCode(args)
     end if
 
     command = getUserInput("Local", null, null, guessPerms(HOST_SHELL))
@@ -1353,6 +1387,8 @@ handleFileCommands = function(file, comm, args = "")
     moveFile(file, args)
   else if comm == "perm" then
     findPermFiles(file, args)
+  else if comm == "unique" or comm == "uniq" then
+    showUniqueFiles(file)
   else
     handled = false
   end if
@@ -1684,6 +1720,137 @@ renameFile = function(rootDir, args)
   else
     error("File not found")
   end if
+end function
+
+showUniqueFiles = function(rootDir)
+  getDefaultFilePaths = function()
+    // These are all the files that *may* be on a computer by default
+    defaults = []
+    defaults.push("/etc")
+    defaults.push("/etc/passwd")
+    defaults.push("/etc/xorg.conf")
+    defaults.push("/etc/fstab")
+
+    defaults.push("/lib")
+    defaults.push("/lib/kernel_module.so")
+    defaults.push("/lib/kernel_router.so")
+    defaults.push("/lib/init.so")
+    defaults.push("/lib/net.so")
+    defaults.push("/lib/crypto.so")
+    defaults.push("/lib/libhttp.so")
+    defaults.push("/lib/libftp.so")
+    defaults.push("/lib/libssh.so")
+    defaults.push("/lib/libsql.so")
+    defaults.push("/lib/libsmtp.so")
+
+    defaults.push("/sys")
+    defaults.push("/sys/xorg.sys")
+    defaults.push("/sys/config.sys")
+    defaults.push("/sys/network.cfg")
+
+    defaults.push("/root")
+    defaults.push("/root/Desktop")
+    defaults.push("/root/Downloads")
+    defaults.push("/root/Config")
+    defaults.push("/root/StudentsViewer.exe")
+    defaults.push("/root/.Trash")
+
+    defaults.push("/home")
+    defaults.push("/home/root")
+    defaults.push("/home/root/Config")
+    defaults.push("/home/guest")
+    defaults.push("/home/guest/Desktop")
+    defaults.push("/home/guest/Downloads")
+    defaults.push("/home/guest/Config")
+    defaults.push("/home/guest/.Trash")
+
+    defaults.push("/var")
+    defaults.push("/var/system.log")
+
+    defaults.push("/bin")
+    defaults.push("/bin/aircrack")
+    defaults.push("/bin/aireplay")
+    defaults.push("/bin/airmon")
+    defaults.push("/bin/build")
+    defaults.push("/bin/cat")
+    defaults.push("/bin/cd")
+    defaults.push("/bin/chgrp")
+    defaults.push("/bin/chmod")
+    defaults.push("/bin/chown")
+    defaults.push("/bin/cp")
+    defaults.push("/bin/ftp")
+    defaults.push("/bin/groupadd")
+    defaults.push("/bin/groupdel")
+    defaults.push("/bin/groups")
+    defaults.push("/bin/ifconfig")
+    defaults.push("/bin/iwconfig")
+    defaults.push("/bin/iwlist")
+    defaults.push("/bin/kill")
+    defaults.push("/bin/ls")
+    defaults.push("/bin/mkdir")
+    defaults.push("/bin/mv")
+    defaults.push("/bin/nslookup")
+    defaults.push("/bin/passwd")
+    defaults.push("/bin/ping")
+    defaults.push("/bin/ps")
+    defaults.push("/bin/pwd")
+    defaults.push("/bin/reboot")
+    defaults.push("/bin/rm")
+    defaults.push("/bin/rmdir")
+    defaults.push("/bin/ssh")
+    defaults.push("/bin/sudo")
+    defaults.push("/bin/touch")
+    defaults.push("/bin/useradd")
+    defaults.push("/bin/userdel")
+    defaults.push("/bin/whois")
+    defaults.push("/bin/EmployeesViewer.exe")
+    defaults.push("/bin/StudentsViewer.exe")
+
+    defaults.push("/usr")
+    defaults.push("/usr/bin")
+    defaults.push("/usr/bin/FileExplorer.exe")
+    defaults.push("/usr/bin/Terminal.exe")
+    defaults.push("/usr/bin/Mail.exe")
+    defaults.push("/usr/bin/Browser.exe")
+    defaults.push("/usr/bin/Notepad.exe")
+    defaults.push("/usr/bin/Settings.exe")
+    defaults.push("/usr/bin/LogViewer.exe")
+    defaults.push("/usr/bin/CodeEditor.exe")
+    defaults.push("/usr/bin/Map.exe")
+    defaults.push("/usr/bin/Manual.exe")
+    defaults.push("/usr/bin/ScanLan.exe")
+
+    defaults.push("/boot")
+    defaults.push("/boot/System.map")
+    defaults.push("/boot/initrd.img")
+    defaults.push("/boot/kernel.img")
+
+    defaults.push("/server")
+    defaults.push("/server/studentsd")
+    defaults.push("/server/httpd")
+    defaults.push("/server/ftpd")
+    defaults.push("/server/employeesd")
+    defaults.push("/server/conf")
+    defaults.push("/server/conf/students.db")
+    defaults.push("/server/conf/employees.db")
+    defaults.push("/server/conf/httpd.conf")
+    defaults.push("/server/conf/ftpd.conf")
+
+    defaults.push("/Public")
+    defaults.push("/Public/htdocs")
+    defaults.push("/Public/htdocs/website.html")
+    defaults.push("/Public/htdocs/downloads")
+    defaults.push("/Public/Downloads")
+    return defaults
+  end function
+
+  defaultPaths = getDefaultFilePaths
+  systemFiles = dirSearch(rootDir)
+  systemPaths = []
+
+  for file in systemFiles
+    if defaultPaths.indexOf(file.obj.path) == null then print("[+] " + file.obj.path)
+  end for
 end function
 
 // Computer commands
@@ -2027,6 +2194,7 @@ LOCAL_COMMANDS.push({ "title": "hack", "desc": "Scan local lib for vulnerabiliti
 LOCAL_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 LOCAL_COMMANDS.push({ "title": "sudo [user] [pass]", "desc": "Escalate local shell" })
+LOCAL_COMMANDS.push({ "title": "exec [code?]", "desc": "Build and run some code locally, supply nothing for multiline" })
 
 FILE_COMMANDS = [{ "title": "File Commands:" }]
 FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Show contents of a file" })
@@ -2042,6 +2210,7 @@ FILE_COMMANDS.push({ "title": "dump", "desc": "Copy credential files to host" })
 FILE_COMMANDS.push({ "title": "chmod [perms] [file]", "desc": "Modify file permissions" })
 FILE_COMMANDS.push({ "title": "chgrp [file] [group]", "desc": "Modify file group (ROOT)" })
 FILE_COMMANDS.push({ "title": "nuke", "desc": "Delete system files on the machine (ROOT)" })
+FILE_COMMANDS.push({ "title": "unique", "desc": "Show all non-default files" })
 
 COMP_COMMANDS = [{ "title": "Computer Commands:" }]
 COMP_COMMANDS.push({ "title": "ps", "desc": "Show running processes" })
