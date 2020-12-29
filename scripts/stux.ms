@@ -449,10 +449,12 @@ decipher = function(str)
   if not crypto then return
 
   split = str.split(":")
-  if split.len != 2 then return error("Usage: <b>decipher [user:hash]</b>")
-  res = crypto.decipher(split[0], split[1])
+  user = null
+  if split.len == 2 then user = split[0]
+  res = crypto.decipher(split[-1])
   if res then
-    out = split[0] + ":" + res
+    out = res
+    if user then out = user + ":" + out
     hr = createHr(out.len)
     print(hr + _white(out) + hr)
   else
