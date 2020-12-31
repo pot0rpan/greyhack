@@ -212,6 +212,7 @@ killRouter = function()
     res = metaLib.overflow(vuln.mem, vuln.val, get_router.local_ip)
 
     if res then
+      if res == 1 then continue // Firewall disable
       rootDir = res
       if typeof(rootDir) == "computer" then
         rootDir = rootDir.File("/")
