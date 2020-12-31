@@ -10,9 +10,10 @@ HISTORY_SPLIT = ";;"
 // Customizable via .gshrc *with* GSH_ prepended
 CONFIG = {}
 CONFIG.INPUT_PROMPT = "<color=white><b>%USER%@gsh</b> [%CURRENT_PATH%] ></color>"
+CONFIG.HOME_DIR_TILDE = true
+CONFIG.MAN_CLEAR_SCREEN = true
 CONFIG.AND_OPERATOR = "&&"
 CONFIG.PIPE_OPERATOR = ";"
-CONFIG.MAN_CLEAR_SCREEN = true
 
 // Customizable via .gshrc *without* GSH_ prepended
 ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"], "HISTFILE": DATA_PATH + "/.gsh_history" }
@@ -297,6 +298,13 @@ end function
 
 createInputStr = function(str)
   dict = { "CURRENT_PATH": CURRENT_PATH, "USER": ENV.USER }
+  if CONFIG.HOME_DIR_TILDE then
+    if ENV.USER == "root" and CURRENT_PATH.indexOf("/root") == 0 then
+      dict.CURRENT_PATH = CURRENT_PATH.replace("/root", "~")
+    else if ENV.USER != "root" and CURRENT_PATH.indexOf("/home/" + dict.USER) == 0 then
+      dict.CURRENT_PATH = CURRENT_PATH.replace("/home/" + dict.USER, "~")
+    end if
+  end if
   for key in dict.indexes
     str = str.replace("%" + key + "%", dict[key])
   end for
