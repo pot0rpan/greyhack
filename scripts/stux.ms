@@ -545,6 +545,69 @@ ifconfig = function()
   print(_white("Private IP: " + _bold(router.local_ip)))
 end function
 
+fixObjLan = function(obj)
+  if typeof(obj.res) == "computer" then
+    obj.lan = obj.res.local_ip
+  else if typeof(obj.res) == "shell" then
+    obj.lan = obj.res.host_computer.local_ip
+  else if is_lan_ip(obj.lan) then
+    // Shell will always be the router, not the lan
+    // Router should also have /lib/kernel_router.so
+    rootDir = obj.res
+    if typeof(rootDir) == "computer" then
+      rootDir = rootDir.File("/")
+    else if typeof(rootDir) == "shell" then
+      rootDir = rootDir.host_computer.File("/")
+    end if
+
+    isRouter = getSpecificFile(rootDir, "/lib/kernel_router.so")
+    if isRouter or obj.type == "shell" then
+      obj.lan = router.local_ip
+    end if
+  else
+    for portObj in router.used_ports
+      if port == portObj.port_number then obj.lan = portObj.get_lan_ip
+    end for
+  end if
+  return obj
+end function
+
+manualOverflow = function(ip)
+  if not meta then
+    error("Metaxploit required")
+    return []
+  end if
+
+  port = user_input(_white("Port > ")).to_int
+  extra = false
+  if port == 0 then extra = user_input(_white("Extra argument? > "))
+  mem = user_input(_white("Memory > "))
+  val = user_input(_white("Insecure Value > "))
+  
+  router = get_router(ip)
+  if not router then router = get_switch(ip)
+  netSession = meta.net_use(ip, port)
+  if not netSession then
+    error("Metaxploit could not connect to net session")
+    return []
+  end if
+  metaLib = netSession.dump_lib
+
+  if extra then
+    res = metaLib.overflow(mem, val, extra)
+  else
+    res = metaLib.overflow(mem, val)
+  end if
+
+  if not res or res == 1 then return []
+
+  obj = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "ip": ip, "lan": extra, "perms": guessPerms(res) }
+  obj = fixObjLan(obj)
+
+  print("Success")
+  return [obj]
+end function
+
 // All args are optional
 hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   objects = []
@@ -635,34 +698,9 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
       if res == 1 then break
 
       if res then
-        obj = { "res": res, "type": typeof(res), "mem": vuln.mem, "val": vuln.val, "metaLib": metaLib, "port": port, "ip": ip, "lan": lan, "perms": guessPerms(res) }
+        obj = { "res": res, "type": typeof(res), "mem": vuln.mem, "val": vuln.val, "metaLib": metaLib, "port": port, "ip": ip, "lan": lan, "perms": guessPerms(res) }        
 
-        // Fix LAN
-        if typeof(obj.res) == "computer" then
-          obj.lan = obj.res.local_ip
-        else if typeof(obj.res) == "shell" then
-          obj.lan = obj.res.host_computer.local_ip
-        else if is_lan_ip(lan) then
-          // Shell will always be the router, not the lan
-          // Router should also have /lib/kernel_router.so
-          rootDir = obj.res
-          if typeof(rootDir) == "computer" then
-            rootDir = rootDir.File("/")
-          else if typeof(rootDir) == "shell" then
-            rootDir = rootDir.host_computer.File("/")
-          end if
-
-          isRouter = getSpecificFile(rootDir, "/lib/kernel_router.so")
-          if isRouter or obj.type == "shell" then
-            obj.lan = router.local_ip
-          end if
-        else
-          for portObj in router.used_ports
-            if port == portObj.port_number then obj.lan = portObj.get_lan_ip
-          end for
-        end if
-
-        objects.push(obj)
+        objects.push(fixObjLan(obj))
         break
       end if
     end while
@@ -1204,6 +1242,8 @@ runRemote = function(target, objs)
       objects = removeDuplicateObjs(objects + loot(ip, routerOnly))
     else if comm == "info" then
       printTargetInfo(ip, objects)
+    else if comm == "overflow" then
+      objects = removeDuplicateObjs(objects + manualOverflow(ip))
     end if
 
     command = getUserInput("Remote", ip)
@@ -2163,6 +2203,11 @@ zipBomb = function(comp)
 end function
 
 runProxy = function(args)
+  if not is_valid_ip(PROXY_IP) or user_input(_white("Use hardcoded proxy? y/n > ")).lower != "y" then
+    globals.PROXY_IP = user_input(_white("IP > "))
+    globals.PROXY_USER = user_input(_white("User > "))
+    globals.PROXY_PASS = user_input(_white("Password > "), 1)
+  end if
   proxy = HOST_SHELL.connect_service(PROXY_IP, 22, PROXY_USER, PROXY_PASS)
   if not proxy then return error("Could not connect to proxy server")
 
@@ -2219,6 +2264,7 @@ REMOTE_COMMANDS.push({ "title": "hack [sub-router lan or port]", "desc": "Scan p
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack creds from machines connected to router" })
+REMOTE_COMMANDS.push({ "title": "overflow", "desc": "Provide exploit values manually" })
 
 LOCAL_COMMANDS = [{ "title": "Local Commands:" }]
 LOCAL_COMMANDS.push({ "title": "info", "desc": "Show target info and objects obtained" })
@@ -2227,6 +2273,7 @@ LOCAL_COMMANDS.push({ "title": "objects", "desc": "Show objects available from e
 LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 LOCAL_COMMANDS.push({ "title": "sudo [user] [pass]", "desc": "Escalate local shell" })
 LOCAL_COMMANDS.push({ "title": "exec [code?]", "desc": "Build and run some code locally, supply nothing for multiline" })
+// LOCAL_COMMANDS.push({ "title": "overflow", "desc": "Provide exploit values manually" })
 
 FILE_COMMANDS = [{ "title": "File Commands:" }]
 FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Show contents of a file" })
