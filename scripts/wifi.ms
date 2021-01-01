@@ -27,24 +27,52 @@ iwlist = function(netDevice)
 		networks.push(obj)
 	end for
 	networks.sort("pwr") // only sorts ascending
+	networks.reverse
 
-	i = networks.len - 1
-	while i >= 0
+	for i in range(0, networks.len - 1)
 		net = networks[i]
-		output = output + net.pwr + "% " + net.acks + " aireplay -b " + net.bssid + " -e " + net.essid + "\n"
-		i = i - 1
-	end while
+		output = output + "[" + i + "] " + net.pwr + "% " + net.acks + " aireplay -b " + net.bssid + " -e " + net.essid + "\n"
+	end for
 	// Trim trailing \n from output
 	output = output[:-2]
+	// Make aireplay strings colored
+	output = output.replace("aireplay", "<color=#F4CCB4>aireplay")
 
-	print("\n" + format_columns("PWR ACKS <aireplay -b BSSID -e ESSID>\n" + output))
+	print("\n" + format_columns("[i] PWR ACKS AIREPLAY\n" + output))
+	return networks
+end function
+
+aireplay = function(bssid, essid, acks)
+	err = crypto.aireplay(bssid, essid, acks)
+	if err then print(err)
+end function
+
+aircrack = function()
+	return crypto.aircrack(parent_path(program_path) + "/file.cap")
 end function
 
 
 netDevice = airmon()
-iwlist(netDevice)
+networks = iwlist(netDevice)
 
-// 3. aireplay - Coming Soon TM
-// 4. aircrack
 
-//crypto.airmon("stop", netDevice)
+while 1
+	selected = []
+	ix = user_input("Pick network to crack, or type 'all' >")
+
+	if ix.lower == "all" then
+		selected = networks[0:]
+	else if networks.hasIndex(ix.to_int) then
+		selected.push(networks[ix.to_int])
+	else
+		break
+	end if
+
+	for net in selected
+		print("\nCracking " + net.essid + ", need " + net.acks + " acks.")
+		aireplay(net.bssid, net.essid, net.acks)
+		print("<color=white>CRACKD: " + [net.essid, aircrack].join(":"))
+	end for
+end while
+
+crypto.airmon("stop", netDevice)
