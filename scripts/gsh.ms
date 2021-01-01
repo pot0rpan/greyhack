@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.9"
+_GSH_VERSION_ = "0.2.10"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -79,6 +79,7 @@ MAN.history = { "u": "history [-c]", "d": "print or clear command history", "e":
 MAN.take = { "u": "take [path to new folder]", "d": "make a directory and move into it", "e": "take newFolder\ntake /etc/.secret" }
 MAN.curl = { "u": "curl <protocol>://<user>:<pass>@<host>[:<port>]<path>\nProtocol must be <b>ssh</b> or <b>ftp</b>\nHost can be any valid IP or URL\nPort can be omitted if it is the default ssh or ftp port", "d": "transfer file data from a server", "e": "curl ssh://root:pass@1.1.1.1/etc/passwd\ncurl ftp://root:pass@www.website.com/Public/htdocs/website.html\ncurl ftp://root:pass@1.1.1.1:420/etc/passwd" }
 MAN.exec = { "u": "exec [code]", "d": "execute arbitrary code, with multiline editor if none supplied", "e": "exec print(user_bank_number)\nexec" }
+MAN.more = { "u": "more <file>\n<stdin> | more", "d": "page through text one screenful at a time", "e": "more ipList.txt\ncat ipList.txt | more" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -1570,6 +1571,34 @@ command["exec"] = function(args)
   tmp.set_content("0")
   HOST_SHELL.build(tmp.path, parent_path(tmp.path))
   tmp.set_content("")
+  return ""
+end function
+
+command["more"] = function(args)
+  if args.len == 0 then return usageFor("more")
+  LIMIT = 14
+  inputStr = args.join(" ") // Assume stdin
+
+  // Change inputStr if valid file path provided
+  if args.len == 1 then
+    pathFile = args[0]
+    if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
+    file = HOST_SHELL.host_computer.File(pathFile)
+    if file then
+      if not file.has_permission("r") then return "more: can't read file, permission denied"
+      inputStr = file.get_content
+    end if
+  end if
+
+  lines = inputStr.split("\n")
+
+  i = 0
+  while i < lines.len
+    if i > 0 and i % LIMIT == 0 and user_input("<color=white>--More--") != "" then break
+    print(lines[i])
+    i = i + 1
+  end while
+
   return ""
 end function
 
