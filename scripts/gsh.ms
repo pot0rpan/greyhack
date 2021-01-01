@@ -1652,12 +1652,24 @@ command["man"] = function(args)
   end if
 
   if args[0] == "-l" then
-    lines = ["<align=center>GSH COMMANDS"]
-    for comm in MAN.indexes
-      lines.push(comm)
-    end for
-    lines.sort
-    return lines.join("\n")
+    lines = []
+    // Print 4 columns
+    comms = MAN.indexes
+    comms.sort
+    i = 0
+    while i < comms.len
+      line = comms[i]
+      i = i + 1
+      if i < comms.len then line = line + " " + comms[i]
+      i = i + 1
+      if i < comms.len then line = line + " " + comms[i]
+      i = i + 1
+      if i < comms.len then line = line + " " + comms[i]
+      i = i + 1
+      lines.push(line)
+    end while
+
+    return "<align=center>GSH COMMANDS\n" + format_columns(lines.join("\n"))
   end if
 
   comm = args[0]
