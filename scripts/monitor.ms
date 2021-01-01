@@ -1,3 +1,79 @@
+getFiles = function(dir, keyword)
+  files = dir.get_files
+	res = []
+  
+  for file in files
+    if keyword == "all" or file.path.indexOf(keyword) then
+      res.push(file)
+    end if
+  end for
+
+	return res
+end function
+
+getFolders = function(dir, keyword)
+  folders = dir.get_folders
+	res = []
+  
+  for folder in folders
+    if keyword == "all" or folder.path.indexOf(keyword) then
+      res.push(folder) 
+    end if
+
+    res = res + getFiles(folder, keyword)
+    res = res + getFolders(folder, keyword)
+  end for
+
+	return res
+end function
+
+dirSearch = function(rootDir, keyword = "all")
+	return getFolders(rootDir, keyword)
+end function
+
+getAllFiles = function()
+	return dirSearch(get_shell.host_computer.File("/"))
+end function
+
+checkFiles = function(lastFiles)
+  ignoreFiles = ["/var/system.log"]
+  currentFiles = getAllFiles
+
+  // Check file changes (Deletions)
+  i = 0
+  while i < lastFiles.len
+    last = lastFiles[i]
+    match = false
+    for curr in currentFiles
+      if last.path == curr.path then
+        match = true
+        break
+      end if
+    end for
+    if match then
+      i = i + 1
+    else
+      print("<color=red>File deleted: " + last.path)
+      lastFiles.remove(i)
+    end if
+  end while
+
+  // Check file changes (Creations)
+  for curr in currentFiles
+    match = false
+    for last in lastFiles
+      if last.path == curr.path then
+        match = true
+        break
+      end if
+    end for
+    if not match and ignoreFiles.indexOf(curr.path) == null then
+      curr.delete
+      print("<color=red>File created: " + curr.path + ", deleted it")
+    end if
+  end for
+end function
+
 getProcs = function()
   procs = []
   for p in get_shell.host_computer.show_procs.split("\n")
@@ -8,24 +84,42 @@ getProcs = function()
   return procs
 end function
 
-killNewProcs = function(allowedProcs)
+checkProcs = function(allowedProcs)
+  // Find and kill new procs
   for proc in getProcs
     isAllowed = false
     for allowed in allowedProcs
       if proc.pid == allowed.pid then isAllowed = true
-      if [].indexOf(proc.program) != null then isAllowed = true
     end for
     if isAllowed then continue
     get_shell.host_computer.close_program(proc.pid)
-    print("<color=red>Killed: " + proc.pid + " " + proc.user + " " + proc.program)
+    print("<color=red>Blocked process: " + proc.pid + " " + proc.user + " " + proc.program)
   end for
+
+  // Find killed procs
+  i = 0
+  while i < allowedProcs.len
+    allowed = allowedProcs[i]
+    noChange = false
+    for proc in getProcs
+      if proc.pid == allowed.pid then noChange = true
+    end for
+    if noChange then
+      i = i + 1
+    else
+      print("<color=red>Process killed: " + proc.pid + " " + proc.user + " " + proc.program)
+      allowedProcs.remove(i)
+    end if
+  end while
 end function
 
-
+clear_screen
 print("Monitor: watching...")
 allowedProcs = getProcs
+lastFiles = getAllFiles
 
 while 1
-  killNewProcs(allowedProcs)
+  checkProcs(allowedProcs)
+  checkFiles(lastFiles)
   wait
 end while
