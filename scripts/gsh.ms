@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.2.10"
+_GSH_VERSION_ = "0.3.0"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -80,6 +80,7 @@ MAN.take = { "u": "take [path to new folder]", "d": "make a directory and move i
 MAN.curl = { "u": "curl <protocol>://<user>:<pass>@<host>[:<port>]<path>\nProtocol must be <b>ssh</b> or <b>ftp</b>\nHost can be any valid IP or URL\nPort can be omitted if it is the default ssh or ftp port", "d": "transfer file data from a server", "e": "curl ssh://root:pass@1.1.1.1/etc/passwd\ncurl ftp://root:pass@www.website.com/Public/htdocs/website.html\ncurl ftp://root:pass@1.1.1.1:420/etc/passwd" }
 MAN.exec = { "u": "exec [code]", "d": "execute arbitrary code, with multiline editor if none supplied", "e": "exec print(user_bank_number)\nexec" }
 MAN.more = { "u": "more <file>\n<stdin> | more", "d": "page through text one screenful at a time", "e": "more ipList.txt\ncat ipList.txt | more" }
+MAN.crontab = { "u": "crontab [-l]", "d": "view or run cron jobs in " + DATA_PATH + "/crontab", "e": "crontab -l\ncrontab" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -1686,6 +1687,75 @@ command["man"] = function(args)
   return lines.join("\n")
 end function
 
+command["crontab"] = function(args)
+
+  // Collect all jobs from crontab file
+  if args.len and args[0] != "-l" then return usageFor("crontab")
+  cronFile = HOST_SHELL.host_computer.File(DATA_PATH + "/crontab")
+  if not cronFile then return "crontab: crontab file not found, restart Gsh"
+
+  jobs = { "yearly": [], "monthly": [], "daily": [], "hourly": [], "startup": [] }
+  for line in cronFile.get_content.split("\n")
+    if line.trim.indexOf("@") == 0 and line.trim.split(" ").len > 1 then
+      timing = line.trim.split(" ")[0][1:]
+      if jobs.hasIndex(timing) then jobs[timing].push(line.trim.split(" ")[1:].join(" "))
+    end if
+  end for
+
+  if not jobs.yearly.len and not jobs.monthly.len and not jobs.daily.len and not jobs.hourly.len and not jobs.startup.len then return "No cron jobs"
+
+  if args.len and args[0] == "-l" then
+    lines = []
+    for timing in jobs.indexes
+      for job in jobs[timing]
+        lines.push("@" + timing + " " + job)
+      end for
+    end for
+    return lines.join("\n")
+  end if
+
+  // Run startup commands
+  for job in jobs.startup
+    parseAndRunAndedCommands(job)
+  end for
+
+  while 1
+    currentMins = current_date.split(" ")[1].split(":")[1].to_int
+    waitMins = 60 - currentMins
+    waitRealSecs = waitMins * 4 // 4 real seconds per 1 in game minute
+    waitRealSecs = waitRealSecs * 1.1 // Add some padding since wait is inaccurate
+
+    print("cron: waiting...")
+    wait(waitRealSecs)
+    
+    // Run all hourly jobs
+    for job in jobs.hourly
+      parseAndRunAndedCommands(job)
+    end for
+
+    // Run all daily jobs if hour is 00
+    if current_date.split(" ")[1].split(":")[0] == "00" then
+      for job in jobs.daily
+        parseAndRunAndedCommands(job)
+      end for
+    end if
+
+    // Run all monthly jobs if day is 1
+    if current_date.split(" ")[0].split("-")[1] == "1" then
+      for job in jobs.monthly
+        parseAndRunAndedCommands(job)
+      end for
+    end if
+
+    // Run all yearly jobs if month-day is 1-1
+    if current_date.split(" ")[0].indexOf("1-1") == 0 then
+      for job in jobs.yearly
+        parseAndRunAndedCommands(job)
+      end for
+    end if
+  end while
+end function
+
 // Main functions
 init = function()
   globals.HOST_SHELL = get_shell
@@ -1709,6 +1779,7 @@ init = function()
   comp.touch(DATA_PATH + "/scripts", ".tmpsrc.src")
   comp.touch(DATA_PATH, ".gshrc")
   comp.touch(DATA_PATH, ".gsh_history")
+  comp.touch(DATA_PATH, "crontab")
 
   // Populate .gshrc if first run
   if isFirstRun then
@@ -1756,6 +1827,18 @@ init = function()
   readme.set_content(lines.join("\n"))
 
   if isFirstRun then
+    // Populate crontab with examples
+    cronFile = comp.File(DATA_PATH + "/crontab")
+    lines = ["# Create cron jobs in this file, then run them with the `crontab` command"]
+    lines.push("# Below are some examples with the available intervals")
+    lines.push("# All intervals are in native Grey Hack time")
+    lines.push("\n# @startup echo ""This runs when crontab is first launched""")
+    lines.push("# @hourly echo ""This runs at the top of every hour""")
+    lines.push("# @daily echo ""This runs at midnight each day""")
+    lines.push("# @monthly echo ""This runs at midnight the first day of each month""")
+    lines.push("# @yearly echo ""This runs at midnight the first day of each year""")
+    cronFile.set_content(lines.join("\n"))
+
     // Create example man page
     comp.touch(DATA_PATH + "/man", "_example")
     example = comp.File(DATA_PATH + "/man/_example")
@@ -1892,6 +1975,12 @@ parseAndRunCommands = function(input)
   if stdio != "" then print(stdio)
 end function
 
+parseAndRunAndedCommands = function(inputStr)
+  for anded in inputStr.trim.split(CONFIG.AND_OPERATOR.replace("?", "\?"))
+    parseAndRunCommands(anded.trim)
+  end for
+end function
+
 run = function()
   histFile = HOST_SHELL.host_computer.File(ENV.HISTFILE)
   while 1
@@ -1904,9 +1993,7 @@ run = function()
     newHist = newHist + current_date + HISTORY_SPLIT + inputStr
     histFile.set_content(newHist)
     if inputStr == "help" then inputStr = "man"
-    for anded in inputStr.trim.split(CONFIG.AND_OPERATOR.replace("?", "\?"))
-      parseAndRunCommands(anded.trim)
-    end for
+    parseAndRunAndedCommands(inputStr)
   end while
 end function
 
