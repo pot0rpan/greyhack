@@ -189,8 +189,17 @@ readConfigFile = function()
       key = kv[0].trim
       val = kv[1:].join("=").trim // Allow `=` in values (colors in INPUT_PROMPT)
       if key.indexOf("GSH_") == 0 and CONFIG.hasIndex(key[4:]) then
-        if typeof(val.to_int) == "number" then val = val.to_int
-        globals.CONFIG[key[4:]] = val
+        cfgKey = key[4:]
+        // Verify boolean values
+        if typeof(CONFIG[cfgKey]) == "number" then
+          if typeof(val.to_int) == "number" then
+            val = val.to_int
+          else
+            continue // Skip invalid value
+          end if
+        end if
+
+        globals.CONFIG[cfgKey] = val
       else
         if val.indexOf(":") != null then val = val.split(":") // Handle PATH list
         globals.ENV[key] = val
@@ -1663,16 +1672,21 @@ init = function()
   // Populate .gshrc if first run
   if isFirstRun then
     cfgFile = comp.File(DATA_PATH + "/.gshrc")
-    lines = ["# This is the Gsh config file."]
-    lines.push("# Use one key=value pair per line to create environment variables.")
-    lines.push("# These will be loaded every time Gsh runs.")
-    lines.push("\nPATH=" + ENV.PATH.join(":"))
+    lines = ["# This is the Gsh config file, it contains configuration and environment variables."]
 
-    lines.push("\n# There are also Gsh config variables, they begin with 'GSH_'.")
-    lines.push("#  Use these to customize Gsh. They will not be loaded as environment variables.")
-    lines.push("#  There are 2 special variables available for use ONLY in GSH_INPUT_PROMPT: %USER% and %CURRENT_PATH%.")
-    lines.push("#  These variables in GSH_INPUT_PROMPT will be injected with up-to-date values.")
-    lines.push("#  The default config values are shown below, uncomment and edit to customize.\n")
+    lines.push("\n# Use one key=value pair per line to create environment variables.")
+    lines.push("# These will be loaded every time Gsh runs.")
+    lines.push("# All environment variable values must be strings, except PATH.")
+    lines.push("# PATH is the ONLY environment variable which gets parsed as a list of strings.")
+    lines.push("\nPATH=" + ENV.PATH.join(":"))
+    lines.push("# EXAMPLE=string_value")
+
+    lines.push("\n# Below are the available Gsh configuration variables.")
+    lines.push("# These begin with 'GSH_' and have string or boolean (0 or 1) values.")
+    lines.push("# Use them to customize Gsh. They will not be loaded as environment variables.")
+    lines.push("# There are 2 special variables available for use ONLY in GSH_INPUT_PROMPT: %USER% and %CURRENT_PATH%.")
+    lines.push("# These variables in GSH_INPUT_PROMPT will be injected with up-to-date values.")
+    lines.push("# The default config values are shown below, uncomment and edit to customize.\n")
     
     for key in CONFIG.indexes
       lines.push("# GSH_" + key + "=" + CONFIG[key])
