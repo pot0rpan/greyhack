@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.3.0"
+_GSH_VERSION_ = "0.3.1"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -125,7 +125,30 @@ end function
 
 fixRelativePath = function(path)
   if path[0] == "/" then return path
-  return globals.CURRENT_PATH + "/" + path
+
+  // Relative path input
+  currentPath = globals.CURRENT_PATH
+  targetPath = path
+
+  // Handle `../` at beginning to go up out of dirs
+  while targetPath.len >= 3 and targetPath[:3] == "../"
+    if targetPath.len > 3 then
+      targetPath = targetPath[3:]
+    else
+      targetPath = ""
+    end if
+    currentPath = currentPath.split("/")[:-1].join("/")
+  end while
+
+  // Handle going down into dirs
+  for nested in targetPath.split("/")
+    if nested.len then currentPath = currentPath + "/" + nested
+  end for
+
+  if not currentPath.len or currentPath[0] != "/" then currentPath = "/" + currentPath
+  if currentPath.len > 1 and currentPath[1] == "/" then currentPath = currentPath[1:]
+
+  return currentPath
 end function
 
 getFiles = function(dir, keyword)
@@ -414,7 +437,7 @@ command["cat"] = function(args)
   if not args.len or args[0] == "-h" or args[0] == "--help" then return usageFor("cat")
   contents = []
   for pathFile in args
-    if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
+    pathFile = fixRelativePath(pathFile)
     file = HOST_SHELL.host_computer.File(pathFile)
     if file == null then return "cat: file not found: " + pathFile
     if file.is_binary then return "cat: can't open " + file.path + ". Binary file"
@@ -437,7 +460,7 @@ command["chgrp"] = function(args)
       isRecursive = 1
   end if
 
-  if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
+  pathFile = fixRelativePath(pathFile)
 
   file = HOST_SHELL.host_computer.File(pathFile)
   if file == null then return "chgrp: file not found: " + pathFile
@@ -630,7 +653,7 @@ command["mkdir"] = function(args)
   else
     computer = HOST_SHELL.host_computer
     pathFile = args[0]
-    if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
+    pathFile = fixRelativePath(pathFile)
     pathParent = parent_path(pathFile)
     existFile = computer.File(pathFile)
     currentPath = globals.CURRENT_PATH
@@ -766,7 +789,7 @@ command["rm"] = function(args)
     isRecursive = 1
     pathFile = args[1]
   end if
-  if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
+  pathFile = fixRelativePath(pathFile)
   file = HOST_SHELL.host_computer.File(pathFile)
     
   if file == null then return "rm: file not found: " + pathFile
@@ -824,7 +847,7 @@ command["touch"] = function(args)
   if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("touch")
 
   pathFile = args[0]
-  if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
+  pathFile = fixRelativePath(pathFile)
   pathParent = parent_path(pathFile)
   computer = HOST_SHELL.host_computer
   currentPath = globals.CURRENT_PATH
@@ -915,27 +938,7 @@ command["cd"] = function(args)
       return "cd: invalid path"
     end if
   else
-    // Relative path input
-    currentPath = globals.CURRENT_PATH
-    targetPath = path
-
-    // Handle `../` at beginning to go up out of dirs
-    while targetPath.len >= 3 and targetPath[:3] == "../"
-      if targetPath.len > 3 then
-        targetPath = targetPath[3:]
-      else
-        targetPath = ""
-      end if
-      currentPath = currentPath.split("/")[:-1].join("/")
-    end while
-
-    // Handle going down into dirs
-    for nested in targetPath.split("/")
-      if nested.len then currentPath = currentPath + "/" + nested
-    end for
-
-    if not currentPath.len or currentPath[0] != "/" then currentPath = "/" + currentPath
-    if currentPath.len > 1 and currentPath[1] == "/" then currentPath = currentPath[1:]
+    currentPath = fixRelativePath(path)
 
     if HOST_SHELL.host_computer.File(currentPath) then
       globals.CURRENT_PATH = currentPath
@@ -1033,7 +1036,7 @@ command["aircrack"] = function(args)
   if args.len != 1 or args[0] == "-h" or args[0] == "--help" then return usageFor("aircrack")
 
   pathFile = args[0]
-  if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
+  pathFile = fixRelativePath(pathFile)
   file = HOST_SHELL.host_computer.File(pathFile)
   if file == null then return "aircrack: file not found: " + pathFile
   if not file.is_binary then return "aircrack: Can't process file. Not valid filecap."
@@ -1583,7 +1586,7 @@ command["more"] = function(args)
   // Change inputStr if valid file path provided
   if args.len == 1 then
     pathFile = args[0]
-    if pathFile[0] != "/" then pathFile = globals.CURRENT_PATH + "/" + pathFile
+    pathFile = fixRelativePath(pathFile)
     file = HOST_SHELL.host_computer.File(pathFile)
     if file then
       if not file.has_permission("r") then return "more: can't read file, permission denied"
