@@ -323,6 +323,54 @@ checkOnlinePlayers = function()
   print("\n" + format_columns(heading + players.join("\n")) + "\n")
 end function
 
+manuallyAddIp = function()
+  print("Edit or add a new IP to the database")
+  ip = user_input("IP >")
+  if not is_valid_ip(ip) then return print("Invalid IP")
+
+  existing = db.findOne({ "ip": ip })
+
+  if existing then
+    if user_input("IP is already in the database, overwrite? y/n >").lower == "y" then
+      db.deleteOne({ "ip": ip })
+      print("Deleted existing entry")
+    else
+      return print("Aborting")
+    end if
+  end if
+
+  playerLan = user_input("Player LAN known? Type LAN or hit Enter >")
+  if not is_lan_ip(playerLan) then playerLan = ""
+
+  print("Scanning LANs for IP...")
+  lans = getLans(ip)
+  db.insertOne({"ip": ip, "lans": lans, "playerLan": playerLan })
+  print("New IP added to database")
+end function
+
+viewSavedData = function()
+  ip = user_input("IP >")
+  if not is_valid_ip(ip) then return print("Invalid IP")
+
+  existing = db.findOne({ "ip": ip })
+
+  if not existing then return print("IP not found in database")
+
+  print("\n--------IP--------")
+  print(ip)
+  print("\n----Player LAN----")
+  if existing.playerLan != "" then
+    print(existing.playerLan)
+  else
+    print("unknown")
+  end if
+  print("\n---Network LANs---")
+  for lan in existing.lans
+    print(lan)
+  end for
+  print("<b> </b>")
+end function
+
 
 // Set up database to store `{ ip: string, playerLan: string, lans: string[] }`
 // as `ip:playerLan:lan,lan,lan...`
@@ -341,27 +389,36 @@ db._parse = function(str)
 end function
 db.init("players", "ip")
 
-print("[1] Scan for players  [2] Display known players")
-choice = user_input(">").to_int
+while 1
+  opts = ["[1] Scan for players", "[2] Display known players", "[3] Manually add new IP", "[4] View IP data"]
+  print(opts.join("\n"))
+  choice = user_input(">").to_int
 
-if choice == 1 then
-  numNewScans = -1
-  while numNewScans < 0 or typeof(numNewScans) != "number"
-    numNewScans = user_input("How many new scans per loop? >").to_int
-  end while
-  
-  while 1
-    scanForPlayers
+  if choice == 1 then
+    numNewScans = -1
+    while numNewScans < 0 or typeof(numNewScans) != "number"
+      numNewScans = user_input("How many new scans per loop? >").to_int
+    end while
+    
+    while 1
+      scanForPlayers
 
-    print("[" + getTime + "] Scanning " + numNewScans + " new IPs...")
-    if numNewScans == 1 then
-      scanNewIp(getRandomIp)
-    else if numNewScans > 0 then
-      for i in range(1, numNewScans)
+      print("[" + getTime + "] Scanning " + numNewScans + " new IPs...")
+      if numNewScans == 1 then
         scanNewIp(getRandomIp)
-      end for
-    end if
-  end while
-else if choice == 2 then
-  checkOnlinePlayers
-end if
+      else if numNewScans > 0 then
+        for i in range(1, numNewScans)
+          scanNewIp(getRandomIp)
+        end for
+      end if
+    end while
+  else if choice == 2 then
+    checkOnlinePlayers
+  else if choice == 3 then
+    manuallyAddIp
+  else if choice == 4 then
+    viewSavedData
+  else
+    break
+  end if
+end while
