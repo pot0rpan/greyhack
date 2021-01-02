@@ -1,10 +1,9 @@
 TOTP = {}
 TOTP.CODE_LENGTH = 6
-TOTP.INTERVAL = 60 * 5 // Default to 5 game minutes (20 IRL seconds)
+TOTP.INTERVAL = 60 * 10 // Default to 5 game minutes (20 IRL seconds)
 
-TOTP._getTime = function(dateStr = null)
-  if not dateStr then dateStr = current_date
-
+TOTP._getTime = function()
+  dateStr = current_date
   dateTime = dateStr.split(" ")
   dateParts = dateTime[0].split("-")
   timeParts = dateTime[1].split(":")
@@ -19,18 +18,16 @@ TOTP._getTime = function(dateStr = null)
   return seconds
 end function
 
-TOTP._getSteps = function(now = null)
-  if not now then now = self._getTime
-  return floor(now / self.INTERVAL)
+TOTP._getSteps = function()
+  return floor(self._getTime / self.INTERVAL)
 end function
 
 TOTP.generate = function(seed)
   steps = self._getSteps
   hmac = md5(seed + steps)
-  start = val(hmac[0]) % hmac.len
-
+  i = code(hmac[0]) % hmac.len
   codes = []
-  i = start
+
   while codes.len < self.CODE_LENGTH
     if i >= hmac.len then i = 0
     codes.push(code(hmac[i]) % 10)
@@ -40,7 +37,11 @@ TOTP.generate = function(seed)
   return codes.join("")
 end function
 
-TOTP.format = function(otp, sep = "-")
+TOTP.validate = function(inputCode, seed)
+  return inputCode == self.generate(seed)
+end function
+
+TOTP.format = function(otp, sep = " ")
   split = floor(otp.len / 2)
   return otp[:split] + sep + otp[split:]
 end function
@@ -50,19 +51,21 @@ end function
 
 // OTP Client
 runUserUI = function()
-  // A better client could store these encrypted on user's system
+  // A better client could store these encrypted somewhere
   seed = user_input("Enter OTP seed >", 1)
   lastCode = ""
 
   while 1
-    otp = totp.format(totp.generate(seed), " ")
+    otp = TOTP.format(TOTP.generate(seed))
+
     if otp != lastCode then
       clear_screen
       print("\n\n\n\n\n")
-      print("<align=center>,------------,")
+      print("<align=center>.------------.")
       print("<align=center>|  <b>" + otp + "  |")
-      print("<align=center>'------------'")
+      print("<align=center>`------------`")
     end if
+
     lastCode = otp
     wait
   end while
@@ -75,16 +78,14 @@ simulateLoginCheck = function()
   print("Password > ********")
 
   exampleSeed = "test" // Have this saved or reliably generated for each user
-  print("<i>Run OTP with the seed 'test' for this example")
+  print("<i>Run OTP with the seed `test` for this example")
   userCode = user_input("2FA code >")
-  correctCode = totp.generate(exampleSeed)
 
-  if userCode != correctCode then exit("Invalid OTP")
+  if not TOTP.validate(userCode, exampleSeed) then exit("Invalid OTP")
   print("Login successful")
 end function
 
 
-totp = new TOTP
 print("[1] Launch OTP Client\n[2] Simulate login usage")
 
 if user_input(">") == "1" then
