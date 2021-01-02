@@ -35,6 +35,18 @@ getAllFiles = function()
 	return dirSearch(get_shell.host_computer.File("/"))
 end function
 
+getTimeStr = function()
+  return current_date.split(" ")[1]
+end function
+
+green = function(s)
+  print("<color=green>[" + getTimeStr + "] " + s)
+end function
+
+red = function(s)
+  print("<color=red>[" + getTimeStr + "] " + s)
+end function
+
 checkFiles = function(lastFiles)
   ignoreFiles = ["/var/system.log"]
   currentFiles = getAllFiles
@@ -53,7 +65,7 @@ checkFiles = function(lastFiles)
     if match then
       i = i + 1
     else
-      print("<color=red>File deleted: " + last.path)
+      red("File deleted: " + last.path)
       lastFiles.remove(i)
     end if
   end while
@@ -68,8 +80,14 @@ checkFiles = function(lastFiles)
       end if
     end for
     if not match and ignoreFiles.indexOf(curr.path) == null then
-      curr.delete
-      print("<color=red>File created: " + curr.path + ", deleted it")
+      red("File created: " + curr.path)
+      if user_input("<color=yellow>Delete? Y/n >").lower == "n" then
+        lastFiles.push(curr)
+        green("File allowed")
+      else
+        curr.delete
+        green("File deleted")
+      end if
     end if
   end for
 end function
@@ -93,7 +111,7 @@ checkProcs = function(allowedProcs)
     end for
     if isAllowed then continue
     get_shell.host_computer.close_program(proc.pid)
-    print("<color=red>Blocked process: " + proc.pid + " " + proc.user + " " + proc.program)
+    red("Killed new process: " + proc.pid + " " + proc.user + " " + proc.program)
   end for
 
   // Find killed procs
@@ -107,7 +125,7 @@ checkProcs = function(allowedProcs)
     if noChange then
       i = i + 1
     else
-      print("<color=red>Process killed: " + proc.pid + " " + proc.user + " " + proc.program)
+      red("Process killed: " + allowed.pid + " " + allowed.user + " " + allowed.program)
       allowedProcs.remove(i)
     end if
   end while
