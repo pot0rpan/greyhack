@@ -2043,7 +2043,7 @@ parseAndRunCommands = function(input)
       stdio = fn(args)
 
     else
-      stdio = "Gsh parser error: Command <b>" + comm + "</b> not found"
+      stdio = "Gsh: command not found: " + comm
       break
     end if
   end for
