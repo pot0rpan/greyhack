@@ -62,7 +62,7 @@ MAN.ftp = { "d": "start a remote file transfer shell" }
 MAN.iwconfig = { "d": "configure network devices" }
 MAN.nmap = { "d": "map the network of an IP" }
 MAN.nslookup = { "d": "get the IP behind a domain" }
-MAN["smtp-user-list"] = { "d": "see users on a smtp server" }
+MAN["smtp-user-list"] = { "u": "smtp-user-list <IP> [port]", "d": "see users on a smtp server", "e": "smtp-user-list 127.0.0.1" }
 MAN.ssh = { "d": "start a remote secure shell" }
 MAN.whois = { "d": "print whois info for an IP", "e": "whois 1.1.1.1" }
 MAN.build = { "d": "build a binary file from a .src file" }
@@ -1174,6 +1174,7 @@ command["smtp-user-list"] = function(args)
     prints = prints + "\n" + user
   end for
   prints = prints + "\n###### Scan completed ######\n" + users.len + " results."
+  return prints
 end function
 
 command["ssh"] = function(args)
