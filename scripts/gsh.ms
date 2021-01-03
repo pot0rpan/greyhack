@@ -81,6 +81,7 @@ MAN.curl = { "u": "curl <protocol>://<user>:<pass>@<host>[:<port>]<path>\nProtoc
 MAN.exec = { "u": "exec [code]", "d": "execute arbitrary code, with multiline editor if none supplied", "e": "exec print(user_bank_number)\nexec" }
 MAN.more = { "u": "more <file>\n<stdin> | more", "d": "page through text one screenful at a time", "e": "more ipList.txt\ncat ipList.txt | more" }
 MAN.crontab = { "u": "crontab [-l]", "d": "view or run cron jobs in " + DATA_PATH + "/crontab", "e": "crontab -l\ncrontab" }
+MAN.base64 = { "u": "base64 [-d] <string>", "d": "encode and decode strings", "e": "base64 Gsh\nbase64 -d R3NoIGJ5IFBvdA==\nbase64 Gsh | base64 -d" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -1606,6 +1607,146 @@ command["more"] = function(args)
   return ""
 end function
 
+command["crontab"] = function(args)
+
+  // Collect all jobs from crontab file
+  if args.len and args[0] != "-l" then return usageFor("crontab")
+  cronFile = HOST_SHELL.host_computer.File(DATA_PATH + "/crontab")
+  if not cronFile then return "crontab: crontab file not found, restart Gsh"
+
+  jobs = { "yearly": [], "monthly": [], "daily": [], "hourly": [], "startup": [] }
+  for line in cronFile.get_content.split("\n")
+    if line.trim.indexOf("@") == 0 and line.trim.split(" ").len > 1 then
+      timing = line.trim.split(" ")[0][1:]
+      if jobs.hasIndex(timing) then jobs[timing].push(line.trim.split(" ")[1:].join(" "))
+    end if
+  end for
+
+  if not jobs.yearly.len and not jobs.monthly.len and not jobs.daily.len and not jobs.hourly.len and not jobs.startup.len then return "No cron jobs"
+
+  if args.len and args[0] == "-l" then
+    lines = []
+    for timing in jobs.indexes
+      for job in jobs[timing]
+        lines.push("@" + timing + " " + job)
+      end for
+    end for
+    return lines.join("\n")
+  end if
+
+  // Run startup commands
+  for job in jobs.startup
+    parseAndRunAndedCommands(job)
+  end for
+
+  while 1
+    currentMins = current_date.split(" ")[1].split(":")[1].to_int
+    waitMins = 60 - currentMins
+    waitRealSecs = waitMins * 4 // 4 real seconds per 1 in game minute
+    waitRealSecs = waitRealSecs * 1.1 // Add some padding since wait is inaccurate
+
+    print("cron: waiting...")
+    wait(waitRealSecs)
+    
+    // Run all hourly jobs
+    for job in jobs.hourly
+      parseAndRunAndedCommands(job)
+    end for
+
+    // Run all daily jobs if hour is 00
+    if current_date.split(" ")[1].split(":")[0] == "00" then
+      for job in jobs.daily
+        parseAndRunAndedCommands(job)
+      end for
+    end if
+
+    // Run all monthly jobs if day is 1
+    if current_date.split(" ")[0].split("-")[1] == "1" then
+      for job in jobs.monthly
+        parseAndRunAndedCommands(job)
+      end for
+    end if
+
+    // Run all yearly jobs if month-day is 1-1
+    if current_date.split(" ")[0].indexOf("1-1") == 0 then
+      for job in jobs.yearly
+        parseAndRunAndedCommands(job)
+      end for
+    end if
+  end while
+end function
+
+command["base64"] = function(args)
+  alph = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+  Ox3f = 63
+  Oxff = 255
+
+  band = function(x, y) 
+    return bitwise("&", x, y) 
+  end function
+  bshl = function(x, y)
+    return bitwise("<<", x, y)
+  end function
+  bushr = function(x, y)
+    return bitwise(">>>", x, y)
+  end function
+  _encode = function(inp)
+    i = 0
+    b64e = ""
+    p = ""
+    c = inp.len % 3
+    if c > 0 then
+      for _ in range(1, c - 1)
+        p = p + "="
+        inp.push(0)
+      end for
+    end if
+    while i < inp.len - 1
+      n = bshl(inp[i], 16) + bshl(inp[i + 1], 8) + inp[i + 2]
+      n = [band(bushr(n, 18), Ox3f), band(bushr(n, 12), Ox3f), band(bushr(n, 6), Ox3f), band(n, Ox3f)]
+      b64e = b64e + alph[n[0]] + alph[n[1]] + alph[n[2]] + alph[n[3]]
+      i = i + 3
+    end while
+    return b64e[:b64e.len - p.len] + p
+  end function
+  _decode = function(inp)
+    b64d = []
+    p = ""
+    for i in range(inp.len - 2,inp.len - 1)
+      if inp[i] == "=" then p = p + "A"
+    end for
+    inp = inp[:inp.len - p.len] + p
+    i = 0
+    while i < inp.len
+      n = bshl(alph.indexOf(inp[i]), 18) + bshl(alph.indexOf(inp[i + 1]), 12) + bshl(alph.indexOf(inp[i + 2]), 6)+alph.indexOf(inp[i + 3])
+      b64d = b64d + [band(bushr(n, 16), Oxff), band(bushr(n, 8), Oxff), band(n, Oxff)]
+      i = i + 4
+    end while    
+    return b64d[:b64d.len - p.len]
+  end function
+  b64encode = function(plainStr)
+    arr = []
+    for c in plainStr
+      arr.push(c.code)
+    end for
+    return _encode(arr)
+  end function
+  b64decode = function(encStr)
+    dec = _decode(encStr)
+    plain = ""
+    for i in dec
+      plain = plain + char(i)
+    end for
+    return plain
+  end function
+
+
+  if not args.len then return usageFor("base64")
+
+  if args[0] == "-d" then return b64decode(args[1:].join(" "))
+  return b64encode(args.join(" "))
+end function
+
 command["man"] = function(args)
   if CONFIG.MAN_CLEAR_SCREEN then clear_screen
   if not args.len then
@@ -1688,75 +1829,6 @@ command["man"] = function(args)
   lines.push("\n<b>EXAMPLE")
   lines.push(man.e.replace("|", CONFIG.PIPE_OPERATOR).replace("&&", CONFIG.AND_OPERATOR))
   return lines.join("\n")
-end function
-
-command["crontab"] = function(args)
-
-  // Collect all jobs from crontab file
-  if args.len and args[0] != "-l" then return usageFor("crontab")
-  cronFile = HOST_SHELL.host_computer.File(DATA_PATH + "/crontab")
-  if not cronFile then return "crontab: crontab file not found, restart Gsh"
-
-  jobs = { "yearly": [], "monthly": [], "daily": [], "hourly": [], "startup": [] }
-  for line in cronFile.get_content.split("\n")
-    if line.trim.indexOf("@") == 0 and line.trim.split(" ").len > 1 then
-      timing = line.trim.split(" ")[0][1:]
-      if jobs.hasIndex(timing) then jobs[timing].push(line.trim.split(" ")[1:].join(" "))
-    end if
-  end for
-
-  if not jobs.yearly.len and not jobs.monthly.len and not jobs.daily.len and not jobs.hourly.len and not jobs.startup.len then return "No cron jobs"
-
-  if args.len and args[0] == "-l" then
-    lines = []
-    for timing in jobs.indexes
-      for job in jobs[timing]
-        lines.push("@" + timing + " " + job)
-      end for
-    end for
-    return lines.join("\n")
-  end if
-
-  // Run startup commands
-  for job in jobs.startup
-    parseAndRunAndedCommands(job)
-  end for
-
-  while 1
-    currentMins = current_date.split(" ")[1].split(":")[1].to_int
-    waitMins = 60 - currentMins
-    waitRealSecs = waitMins * 4 // 4 real seconds per 1 in game minute
-    waitRealSecs = waitRealSecs * 1.1 // Add some padding since wait is inaccurate
-
-    print("cron: waiting...")
-    wait(waitRealSecs)
-    
-    // Run all hourly jobs
-    for job in jobs.hourly
-      parseAndRunAndedCommands(job)
-    end for
-
-    // Run all daily jobs if hour is 00
-    if current_date.split(" ")[1].split(":")[0] == "00" then
-      for job in jobs.daily
-        parseAndRunAndedCommands(job)
-      end for
-    end if
-
-    // Run all monthly jobs if day is 1
-    if current_date.split(" ")[0].split("-")[1] == "1" then
-      for job in jobs.monthly
-        parseAndRunAndedCommands(job)
-      end for
-    end if
-
-    // Run all yearly jobs if month-day is 1-1
-    if current_date.split(" ")[0].indexOf("1-1") == 0 then
-      for job in jobs.yearly
-        parseAndRunAndedCommands(job)
-      end for
-    end if
-  end while
 end function
 
 // Main functions
