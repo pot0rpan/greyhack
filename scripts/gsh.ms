@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.3.1"
+_GSH_VERSION_ = "0.alpha"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
