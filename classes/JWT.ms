@@ -2,21 +2,22 @@
 // Base64
 ///
 
-alph = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-Ox3f = 63
-Oxff = 255
+Base64 = {}
+Base64._alph = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+Base64._Ox3f = 63
+Base64._Oxff = 255
 
-band = function(x, y) 
+Base64._band = function(x, y) 
   return bitwise("&", x, y) 
 end function
-bshl = function(x, y)
+Base64._bshl = function(x, y)
   return bitwise("<<", x, y)
 end function
-bushr = function(x, y)
+Base64._bushr = function(x, y)
   return bitwise(">>>", x, y)
 end function
 
-_encode = function(inp)
+Base64._encode = function(inp)
   i = 0
   b64e = ""
   p = ""
@@ -28,40 +29,40 @@ _encode = function(inp)
     end for
   end if
   while i < inp.len - 1
-    n = bshl(inp[i], 16) + bshl(inp[i + 1], 8) + inp[i + 2]
-    n = [band(bushr(n, 18), Ox3f), band(bushr(n, 12), Ox3f), band(bushr(n, 6), Ox3f), band(n, Ox3f)]
-    b64e = b64e + alph[n[0]] + alph[n[1]] + alph[n[2]] + alph[n[3]]
+    n = self._bshl(inp[i], 16) + self._bshl(inp[i + 1], 8) + inp[i + 2]
+    n = [self._band(self._bushr(n, 18), self._Ox3f), self._band(self._bushr(n, 12), self._Ox3f), self._band(self._bushr(n, 6), self._Ox3f), self._band(n, self._Ox3f)]
+    b64e = b64e + self._alph[n[0]] + self._alph[n[1]] + self._alph[n[2]] + self._alph[n[3]]
     i = i + 3
   end while
   return b64e[:b64e.len - p.len] + p
 end function
 
-_decode = function(inp)
+Base64._decode = function(inp)
   b64d = []
   p = ""
-  for i in range(inp.len - 2,inp.len - 1)
+  for i in range(inp.len - 2, inp.len - 1)
     if inp[i] == "=" then p = p + "A"
   end for
   inp = inp[:inp.len - p.len] + p
   i = 0
   while i < inp.len
-    n = bshl(alph.indexOf(inp[i]), 18) + bshl(alph.indexOf(inp[i + 1]), 12) + bshl(alph.indexOf(inp[i + 2]), 6) + alph.indexOf(inp[i + 3])
-    b64d = b64d + [band(bushr(n, 16), Oxff), band(bushr(n, 8), Oxff), band(n, Oxff)]
+    n = self._bshl(self._alph.indexOf(inp[i]), 18) + self._bshl(self._alph.indexOf(inp[i + 1]), 12) + self._bshl(self._alph.indexOf(inp[i + 2]), 6) + self._alph.indexOf(inp[i + 3])
+    b64d = b64d + [self._band(self._bushr(n, 16), self._Oxff), self._band(self._bushr(n, 8), self._Oxff), self._band(n, self._Oxff)]
     i = i + 4
   end while    
   return b64d[:b64d.len - p.len]
 end function
 
-b64encode = function(plainStr)
+Base64.encode = function(plainStr)
   arr = []
   for c in plainStr
     arr.push(c.code)
   end for
-  return _encode(arr)
+  return self._encode(arr)
 end function
 
-b64decode = function(encStr)
-  dec = _decode(encStr)
+Base64.decode = function(encStr)
+  dec = self._decode(encStr)
   plain = ""
   for i in dec
     plain = plain + char(i)
@@ -69,12 +70,12 @@ b64decode = function(encStr)
   return plain
 end function
 
-b64encodeURL = function(plainStr)
+Base64.encodeURL = function(plainStr)
   // https://tools.ietf.org/html/rfc7515#appendix-C
-  return b64encode(plainStr).split("=")[0].replace("+", "-").replace("/", "_")
+  return self.encode(plainStr).split("=")[0].replace("+", "-").replace("/", "_")
 end function
 
-b64decodeURL = function(encStr)
+Base64.decodeURL = function(encStr)
   // https://tools.ietf.org/html/rfc7515#appendix-C
   str = encStr.replace("-", "+").replace("_", "/")
   padLen = str.len % 4
@@ -85,7 +86,7 @@ b64decodeURL = function(encStr)
   else if padLen == 1 then
     return null
   end if
-  return b64decode(str)
+  return self.decode(str)
 end function
 
 
@@ -153,12 +154,12 @@ JWT.sign = function(payload, key, expiration = null)
   end if
 
   header = self._stringifyJSON({ "alg": "md5", "typ": "JWT" })
-  b64Header = b64encodeURL(header)
-  b64Payload = b64encodeURL(self._stringifyJSON(payload))
+  b64Header = Base64.encodeURL(header)
+  b64Payload = Base64.encodeURL(self._stringifyJSON(payload))
 
   token = b64Header + "." + b64Payload
 
-  signature = b64encodeURL(self._hmac(token + key))
+  signature = Base64.encodeURL(self._hmac(token + key))
 
   return token + "." + signature
 end function
@@ -168,9 +169,9 @@ end function
 // @return {Map | null} Return payload object if valid, otherwise null
 JWT.decode = function(token, key)
   parts = token.split(".")
-  header = b64decodeURL(parts[0])
-  payload = b64decodeURL(parts[1])
-  signature = b64decodeURL(parts[2])
+  header = Base64.decodeURL(parts[0])
+  payload = Base64.decodeURL(parts[1])
+  signature = Base64.decodeURL(parts[2])
 
   if self._hmac(parts[:2].join(".") + key) != signature then return null
 
