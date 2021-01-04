@@ -67,6 +67,25 @@ b64decode = function(encStr)
   return plain
 end function
 
+b64encodeURL = function(plainStr)
+  // https://tools.ietf.org/html/rfc7515#appendix-C
+  return b64encode(plainStr).split("=")[0].replace("+", "-").replace("/", "_")
+end function
+
+b64decodeURL = function(encStr)
+  // https://tools.ietf.org/html/rfc7515#appendix-C
+  str = encStr.replace("-", "+").replace("_", "/")
+  padLen = str.len % 4
+  if padLen == 3 then
+    str = str + "="
+  else if padLen == 2 then
+    str = str + "=="
+  else if padLen == 1 then
+    return null
+  end if
+  return b64decode(str)
+end function
+
 
 enc = b64encode(params.join(" "))
 print("b64 encoded: " + enc)
