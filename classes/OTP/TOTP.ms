@@ -50,46 +50,46 @@ end function
 // -------------- Usage --------------
 
 // OTP Client
-runUserUI = function()
-  // A better client could store these encrypted somewhere
-  seed = user_input("Enter OTP seed >", 1)
-  lastCode = ""
+// runUserUI = function()
+//   // A better client could store these encrypted somewhere
+//   seed = user_input("Enter OTP seed >", 1)
+//   lastCode = ""
 
-  while 1
-    otp = TOTP.format(TOTP.generate(seed))
+//   while 1
+//     otp = TOTP.format(TOTP.generate(seed))
 
-    if otp != lastCode then
-      clear_screen
-      print("\n\n\n\n\n")
-      print("<align=center>.------------.")
-      print("<align=center>|  <b>" + otp + "  |")
-      print("<align=center>`------------`")
-    end if
+//     if otp != lastCode then
+//       clear_screen
+//       print("\n\n\n\n\n")
+//       print("<align=center>.------------.")
+//       print("<align=center>|  <b>" + otp + "  |")
+//       print("<align=center>`------------`")
+//     end if
 
-    lastCode = otp
-    wait
-  end while
-end function
+//     lastCode = otp
+//     wait
+//   end while
+// end function
 
 // OTP Server login checks
-simulateLoginCheck = function()
-  // Simulated input
-  print("Username > root")
-  print("Password > ********")
+// simulateLoginCheck = function()
+//   // Simulated input
+//   print("Username > root")
+//   print("Password > ********")
 
-  exampleSeed = "test" // Have this saved or reliably generated for each user
-  print("<i>Run OTP with the seed `test` for this example")
-  userCode = user_input("2FA code >")
+//   exampleSeed = "test" // Have this saved or reliably generated for each user
+//   print("<i>Run OTP with the seed `test` for this example")
+//   userCode = user_input("2FA code >")
 
-  if not TOTP.validate(userCode, exampleSeed) then exit("Invalid OTP")
-  print("Login successful")
-end function
+//   if not TOTP.validate(userCode, exampleSeed) then exit("Invalid OTP")
+//   print("Login successful")
+// end function
 
 
-print("[1] Launch OTP Client\n[2] Simulate login usage")
+// print("[1] Launch OTP Client\n[2] Simulate login usage")
 
-if user_input(">") == "1" then
-  runUserUI
-else
-  simulateLoginCheck
-end if
+// if user_input(">") == "1" then
+//   runUserUI
+// else
+//   simulateLoginCheck
+// end if
