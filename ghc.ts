@@ -172,8 +172,8 @@ const handleShorthandOperators: LineHandlerFn = (line) => {
   ];
 
   const incrementors = [
-    { operator: '+', pattern: new RegExp(/\S+\+\+/) },
-    { operator: '-', pattern: new RegExp(/\S+--/) },
+    { operator: '+', pattern: new RegExp(/\S+\+\+$/) },
+    { operator: '-', pattern: new RegExp(/\S+--$/) },
   ];
 
   for (const op of shorthands) {
