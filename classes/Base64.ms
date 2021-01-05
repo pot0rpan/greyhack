@@ -90,14 +90,14 @@ end function
 
 
 // Usage
-enc = Base64.encode(params.join(" "))
-encUrl = Base64.encodeURL(params.join(" "))
+// enc = Base64.encode(params.join(" "))
+// encUrl = Base64.encodeURL(params.join(" "))
 
-print("b64 encoded: " + enc)
-print("b64 URL encoded: " + encUrl)
+// print("b64 encoded: " + enc)
+// print("b64 URL encoded: " + encUrl)
 
-plain = Base64.decode(enc)
-plainUrl = Base64.decodeURL(encUrl)
+// plain = Base64.decode(enc)
+// plainUrl = Base64.decodeURL(encUrl)
 
-print("b64 decoded: " + plain)
-print("b64 URL decoded: " + plainUrl)
+// print("b64 decoded: " + plain)
+// print("b64 URL decoded: " + plainUrl)
