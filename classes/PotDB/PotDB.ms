@@ -249,40 +249,41 @@ end function
 
 
 // Usage ------------------------------------
-// First set up the db
-db = new PotDB
-db.MAX_FILE_CHARS = 40 // To demonstrate scaling
 
-db._stringify = function(obj)
-  return obj.ip + ":" + obj.isPlayer + ":" + obj.lans.join(",")
-end function
+// // First set up the db
+// db = new PotDB
+// db.MAX_FILE_CHARS = 40 // To demonstrate scaling
 
-db._parse = function(str)
-  split = str.split(":")
-  lans = split[2].split(",")
-  if lans[0] == "" then lans = [] // Fix empty array being parsed as [""]
-  return { "ip": split[0], "isPlayer": split[1].to_int, "lans": lans }
-end function
+// db._stringify = function(obj)
+//   return obj.ip + ":" + obj.isPlayer + ":" + obj.lans.join(",")
+// end function
 
-db.init("ips", "ip")
+// db._parse = function(str)
+//   split = str.split(":")
+//   lans = split[2].split(",")
+//   if lans[0] == "" then lans = [] // Fix empty array being parsed as [""]
+//   return { "ip": split[0], "isPlayer": split[1].to_int, "lans": lans }
+// end function
 
-// Then use the db
-print(db.insertOne({ "ip": "867.53.0.9", "isPlayer": 0, "lans": [] }))
-print(db.insertOne({ "ip": "10.10.10.10", "isPlayer": 1, "lans": ["192.168.0.1"] }))
-print(db.insertOne({ "ip": "1.1.1.1", "isPlayer": 0, "lans": [] }))
-print(db.insertOne({ "ip": "1.1.1.1", "isPlayer": 0, "lans": [] }))
-print(db.insertOne({ "ip": "2.1.1.1", "isPlayer": 0, "lans": [] }))
-print(db.insertOne({ "ip": "3.1.1.1", "isPlayer": 0, "lans": [] }))
-print(db.insertOne({ "ip": "4.1.1.1", "isPlayer": 0, "lans": [] }))
-print(db.findOne({ "ip": "867.53.0.9" }))
-print(db.findOne({ "ip": "867.53.0.9", "isPlayer": 0 }))
-print(db.findOne({ "ip": "0.0.0.0" }))
-print(db.findMany({ "isPlayer": 0 }))
-print(db.updateOne({ "ip": "867.53.0.9" }, { "isPlayer": 1 }))
-print(db.findMany({ "isPlayer": 1 }))
-print(db.deleteOne({ "ip": "1.1.1.1" }))
-print(db.updateOne({ "ip": "4.1.1.1" }, { "isPlayer": 1, "lans": ["192.168.0.2"] }))
-print(db.findMany({ "isPlayer": 1 }))
-print(db.findMany({ "isPlayer": 0 }))
-print(db.findMany({ }))
-print(db.findOne({ "ip": "4.1.1.1" }).lans)
+// db.init("ips", "ip")
+
+// // Then use the db
+// print(db.insertOne({ "ip": "867.53.0.9", "isPlayer": 0, "lans": [] }))
+// print(db.insertOne({ "ip": "10.10.10.10", "isPlayer": 1, "lans": ["192.168.0.1"] }))
+// print(db.insertOne({ "ip": "1.1.1.1", "isPlayer": 0, "lans": [] }))
+// print(db.insertOne({ "ip": "1.1.1.1", "isPlayer": 0, "lans": [] }))
+// print(db.insertOne({ "ip": "2.1.1.1", "isPlayer": 0, "lans": [] }))
+// print(db.insertOne({ "ip": "3.1.1.1", "isPlayer": 0, "lans": [] }))
+// print(db.insertOne({ "ip": "4.1.1.1", "isPlayer": 0, "lans": [] }))
+// print(db.findOne({ "ip": "867.53.0.9" }))
+// print(db.findOne({ "ip": "867.53.0.9", "isPlayer": 0 }))
+// print(db.findOne({ "ip": "0.0.0.0" }))
+// print(db.findMany({ "isPlayer": 0 }))
+// print(db.updateOne({ "ip": "867.53.0.9" }, { "isPlayer": 1 }))
+// print(db.findMany({ "isPlayer": 1 }))
+// print(db.deleteOne({ "ip": "1.1.1.1" }))
+// print(db.updateOne({ "ip": "4.1.1.1" }, { "isPlayer": 1, "lans": ["192.168.0.2"] }))
+// print(db.findMany({ "isPlayer": 1 }))
+// print(db.findMany({ "isPlayer": 0 }))
+// print(db.findMany({ }))
+// print(db.findOne({ "ip": "4.1.1.1" }).lans)
