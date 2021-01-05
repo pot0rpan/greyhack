@@ -2,9 +2,9 @@ import * as path from 'https://deno.land/std@0.83.0/path/mod.ts';
 
 const readArgs = (): { srcPath: string; flags: string[] } => {
   if (Deno.args.length < 1) {
-    console.log('Invalid inputs');
-    console.log('ghc [-c] <src_file>');
-    console.log('Use -c option to keep comments');
+    console.error('Invalid inputs');
+    console.error('ghc [-c] <src_file>');
+    console.error('Use -c option to keep comments');
     Deno.exit(1);
   }
 
@@ -68,7 +68,8 @@ const importDependecies = async (
   try {
     src = await getFileContent(srcPath);
   } catch (err) {
-    console.error('Could not read source file: ' + srcPath);
+    console.error(err);
+    console.error(`Could not read file ${srcPath}`);
     Deno.exit(1);
   }
 
@@ -100,6 +101,7 @@ const importDependecies = async (
           }
         } catch (err) {
           console.error(err);
+          console.error('Could not resolve imports');
           Deno.exit(1);
         }
       }
@@ -127,8 +129,8 @@ const importDependecies = async (
 
 const compile = async (handlers: LineHandlerFn[] = []) => {
   const { srcPath, flags } = readArgs();
-
   const fullSrc = await importDependecies(srcPath, flags, handlers);
+
   if (fullSrc.length > 80000) {
     console.error('Built file will be over 80k character limit, aboring...');
     Deno.exit(1);
@@ -143,10 +145,11 @@ const compile = async (handlers: LineHandlerFn[] = []) => {
     await Deno.writeTextFile(destPath, fullSrc);
   } catch (err) {
     console.error(err);
+    console.error('Could not write to output file');
     Deno.exit(1);
   }
 
-  console.log('Built ' + destPath);
+  console.info('Built ' + destPath);
 };
 
 type LineHandlerFn = (line: string, flags: string[]) => string | null;
