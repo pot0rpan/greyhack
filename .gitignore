@@ -4,3 +4,4 @@ test.*
 loot/
 Map.conf
 gift.txt
+*.dist.*
