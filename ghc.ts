@@ -129,6 +129,10 @@ const compile = async (handlers: LineHandlerFn[] = []) => {
   const { srcPath, flags } = readArgs();
 
   const fullSrc = await importDependecies(srcPath, flags, handlers);
+  if (fullSrc.length > 80000) {
+    console.error('Built file will be over 80k character limit, aboring...');
+    Deno.exit(1);
+  }
 
   const destPath = path.join(
     getParentPath(srcPath),
