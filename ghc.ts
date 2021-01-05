@@ -2,7 +2,9 @@ import * as path from 'https://deno.land/std@0.83.0/path/mod.ts';
 
 const readArgs = (): { srcPath: string; flags: string[] } => {
   if (Deno.args.length < 1) {
+    console.log('Invalid inputs');
     console.log('ghc [-c] <src_file>');
+    console.log('Use -c option to keep comments');
     Deno.exit(1);
   }
 
@@ -43,7 +45,7 @@ const getParentPath = (path: string): string => {
 
 const getFileName = (path: string): string => {
   const pathParts = path.split('/');
-  if (pathParts.length < 2) throw new Error('Invalid path');
+  if (pathParts.length < 1) throw new Error('Invalid path');
   return pathParts.pop() as string;
 };
 
@@ -58,21 +60,20 @@ const buildDistName = (srcName: string): string => {
 
 const importDependecies = async (
   srcPath: string,
-  flags: string[] = [],
-  handlers: LineHandlerFn[] = []
+  flags: string[],
+  handlers: LineHandlerFn[],
+  skip: string[] = []
 ): Promise<string> => {
-  // Load and read in src file
   let src = '';
   try {
     src = await getFileContent(srcPath);
   } catch (err) {
-    console.error(err);
     console.error('Could not read source file: ' + srcPath);
     Deno.exit(1);
   }
 
-  // Replace imports and any other processing
-  const lines = [];
+  // Replace imports
+  let lines: string[] = [];
 
   for (let line of src.split('\n')) {
     let isImport = false;
@@ -80,13 +81,22 @@ const importDependecies = async (
     if (line.trim().indexOf('//') === 0) {
       const importLine = line.trim().substr(2).trim();
       const parts = importLine.split(' ');
-      if (parts.length === 2) {
+      if (parts.length === 2 && parts[0] === 'import') {
         try {
           const importPath = path.join(getParentPath(srcPath), parts[1]);
-          const importSrc = await getFileContent(importPath);
-          if (importSrc !== null) {
-            lines.push(...importSrc.split('\n'));
+          if (!skip.includes(importPath)) {
             isImport = true;
+            skip.push(importPath);
+
+            // Recursively find files imported by imported files
+            const importedParsed = await importDependecies(
+              importPath,
+              flags,
+              handlers,
+              skip
+            );
+
+            lines.push(...importedParsed.split('\n'));
           }
         } catch (err) {
           console.error(err);
@@ -139,12 +149,62 @@ type LineHandlerFn = (line: string, flags: string[]) => string | null;
 
 // Extra handlers
 const handleRemoveComments: LineHandlerFn = (line, flags) => {
-  if (flags.includes('c') && line.trim().startsWith('//')) {
+  if (!flags.includes('c') && line.trim().startsWith('//')) {
     return null;
   }
   return line;
 };
 
-compile([handleRemoveComments]);
+const handleShorthandOperators: LineHandlerFn = (line) => {
+  const shorthands = [
+    { operator: '+', pattern: new RegExp(/\S+\s?\+=/) },
+    { operator: '-', pattern: new RegExp(/\S+\s?-=/) },
+    { operator: '*', pattern: new RegExp(/\S+\s?\*=/) },
+    { operator: '/', pattern: new RegExp(/\S+\s?\/=/) },
+    { operator: '%', pattern: new RegExp(/\S+\s?%=/) },
+  ];
 
-// Usage: deno run --allow-read --allow-write ghc.ts [-c] src.ms
+  const incrementors = [
+    { operator: '+', pattern: new RegExp(/\S+\+\+/) },
+    { operator: '-', pattern: new RegExp(/\S+--/) },
+  ];
+
+  for (const op of shorthands) {
+    if (op.pattern.test(line)) {
+      const matches = op.pattern.exec(line);
+      if (!matches) continue;
+
+      for (const match of matches) {
+        const varName = match.split(' ')[0];
+        line = line.replaceAll(match, `${varName} = ${varName} ${op.operator}`);
+      }
+    }
+  }
+
+  for (const op of incrementors) {
+    if (op.pattern.test(line)) {
+      const matches = op.pattern.exec(line);
+      if (!matches) continue;
+
+      for (const match of matches) {
+        const varName = match.substr(0, match.length - 2);
+        line = line.replaceAll(
+          match,
+          `${varName} = ${varName} ${op.operator} 1`
+        );
+      }
+    }
+  }
+
+  return line;
+};
+
+// Usage
+// deno run --allow-read --allow-write ghc.ts [-c] src.ms
+
+const extensions: LineHandlerFn[] = [
+  handleRemoveComments,
+  handleShorthandOperators,
+];
+
+compile(extensions);
