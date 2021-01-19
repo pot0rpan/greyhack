@@ -329,12 +329,12 @@ secureNetwork = function()
 end function
 
 
-globals.isServer = true
+globals.isServer = false
 globals.routerSecured = false
 globals.sshSecured = false
 
 if active_user != "root" then exit("Must be ran as root")
-if user_bank_number or user_mail_address then globals.isServer = false
+if get_shell.host_computer.File("/server") and user_input("Server detected, hit Enter to confirm\n") == "" then globals.isServer = true
 
 cleanup
 lockdown
