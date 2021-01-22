@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    background-color: #001;
+    height: 100%;
+    overflow-y: scroll;
+    padding: 0;
+  }
+  body {
+    font: 20px Helvetica, sans-serif;
+    color: #cccccf;
+    margin: 0;
+    padding: 0;
+  }
+  h1,
+  h2,
+  h3 {
+    display: block;
+  }
+  h1 {
+    font-size: 3rem;
+    text-align: center;
+    margin: 2.5rem auto 1.5rem auto;
+    color: green;
+  }
+  h2 {
+    margin: 1rem auto;
+  }
+  h3 {
+    margin: 3rem auto 1rem auto;
+  }
+  h3::before {
+    content: '>';
+    color: white;
+    text-align: center;
+    margin-right: 0.2em;
+  }
+
+  #seo {
+    display: none;
+  }
+
+  #menu {
+    margin: 0 auto;
+  }
+  #menu button {
+    padding: 0.5rem;
+    margin: 0 0.7rem;
+    border: 4px solid green;
+    background: transparent;
+    color: white;
+  }
+  #menu button.active,
+  #menu button:hover {
+    color: black;
+    background: green;
+  }
+
+  .page {
+    display: none;
+  }
+  .page.show {
+    display: block;
+  }
+
+  .container {
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .terminal {
+    border-radius: 6px;
+    width: 600px;
+    margin: 0 auto;
+    background: #444;
+  }
+  .terminal .bar {
+    display: block;
+    background: #888;
+    width: 100%;
+    color: black;
+    padding: 0.5rem;
+    font-style: italic;
+    font-weight: bold;
+  }
+  .terminal .bar::before {
+    content: 'root@gsh [~] > ';
+    font-weight: normal;
+    white-space: nowrap;
+  }
+  .terminal .body {
+    background: black;
+    color: green;
+    padding: 1rem;
+    margin: 1rem;
+  }
+  .terminal pre {
+    margin: 0;
+    min-height: 140px;
+    font-size: 1.05em;
+    line-height: 1.4rem;
+  }
+
+  footer {
+    background: #222;
+    color: white;
+    text-align: center;
+    padding: 1rem;
+    margin-top: 4rem;
+    margin-bottom: -0.5rem;
+  }
+</style>
+
+<article>
+  <div id="seo">
+    Gsh is a customizable terminal emulator with many more features than the
+    standard Grey Hack terminal. All native /bin commands are implemented, as
+    well as many more like grep and tee. Extra features include built in manual
+    pages, customizable commands, bash operators (| and &&), environment
+    variables, and much more. It is available to purchase for a low price at the
+    official BTC Shop
+    ....................................................................................................................
+  </div>
+
+  <div class="container">
+    <h1>The G Shell</h1>
+
+    <p>
+      Gsh is a customizable terminal emulator with many more features than the
+      standard Grey Hack terminal. It is available to purchase for a low price
+      at the official BTC Shop.
+    </p>
+  </div>
+
+  <div class="container">
+    <h2>Features</h2>
+    <p>
+      All native /bin commands are implemented, as well as many more like grep
+      and tee. See below for additional Gsh capabilities.
+    </p>
+
+    <div id="menu">
+      <button id="0">Manual</button>
+      <button id="1">Variables</button>
+      <button id="2">Operators</button>
+      <button id="3">Commands</button>
+    </div>
+
+    <div class="page">
+      <h3>Customizable manual pages</h3>
+      <div class="terminal">
+        <div class="bar">man kill</div>
+        <div class="body">
+          <pre>
+                                       <b><u>KILL</u> MANUAL
+NAME</b>
+kill - kill a process
+
+<b>USAGE</b>
+kill &lt;pid&gt;
+
+<b>EXAMPLE</b>
+kill 4200
+        </pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="page">
+      <h3>Environment Variables</h3>
+      <div class="terminal">
+        <div class="bar"></div>
+        <div class="body">
+          <pre>
+root@gsh [~] > <b>echo %PATH</b>
+/bin:/usr/bin
+root@gsh [~] > <b>export PATH=%PATH:/root</b>
+Variable exported to .gshrc
+root@gsh [~] > <b>echo %PATH</b>
+/bin:/usr/bin:/root
+root@gsh [~] >
+        </pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="page">
+      <h3>| and && Operators</h3>
+      <p>
+        The pipe operator is not able to be typed in the Grey Hack terminal, so
+        by default Gsh uses a semicolon. This is customizable in .gshrc.
+      </p>
+      <div class="terminal">
+        <div class="bar"></div>
+        <div class="body">
+          <pre>
+root@gsh [~] > <b>cat /etc/passwd ; grep root</b> 
+<span style="color: red;">root</span>:0cc175b9c0f1b6a831c399e269772661
+
+root@gsh [~] > <b>mkdir new && cd new</b>
+root@gsh [~/new] >
+        </pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="page">
+      <h3>Extendable commands</h3>
+      <p>
+        When Gsh starts, if it finds any source files in the gsh directory it
+        will build them to be usable just like built in commands. This can also
+        be used to overwrite the default Gsh commands.
+      </p>
+      <div class="terminal">
+        <div class="bar"></div>
+        <div class="body">
+          <pre>
+Gsh v1.0.0 by Pot
+Loaded environment variables from .gshrc
+Found new user script, building hello.src
+Loaded user script hello
+Gsh ready
+root@gsh [~] > <b>hello GH</b>
+Hello, GH!
+root@gsh [~] >
+        </pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>Gsh was created by Pot</p>
+    <p>Please contact me with any questions or issues</p>
+  </footer>
+</article>
+
+<script>
+  let pageIx = 0;
+  const pages = document.getElementsByClassName('page');
+  const buttons = document.getElementById('menu').children;
+
+  setupNavButtons();
+  updatePageVisibility();
+
+  function setupNavButtons() {
+    for (let i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', handlePageChange);
+    }
+  }
+
+  function handlePageChange(e) {
+    pageIx = parseInt(e.target.id);
+    updatePageVisibility();
+  }
+
+  function updatePageVisibility() {
+    for (let i = 0; i < pages.length; i++) {
+      const page = pages[i];
+      const btn = buttons[i];
+      if (pageIx === i) {
+        page.classList.add('show');
+        btn.classList.add('active');
+      } else {
+        page.classList.remove('show');
+        btn.classList.remove('active');
+      }
+    }
+  }
+</script>
