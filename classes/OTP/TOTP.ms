@@ -1,6 +1,7 @@
 TOTP = {}
 TOTP.CODE_LENGTH = 6
-TOTP.INTERVAL = 60 * 10 // Default to 5 game minutes (20 IRL seconds)
+TOTP.INTERVAL = 60 * 5 // Default to 5 game minutes (20 IRL seconds)
+TOTP.ALPHA = false // Default 0-9 only
 
 TOTP._getTime = function()
   dateStr = current_date
@@ -30,7 +31,9 @@ TOTP.generate = function(seed)
 
   while codes.len < self.CODE_LENGTH
     if i >= hmac.len then i = 0
-    codes.push(code(hmac[i]) % 10)
+    c = hmac[i]
+    if not self.ALPHA then c = code(c) % 10
+    codes.push(c)
     i = i + 1
   end while
 
