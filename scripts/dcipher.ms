@@ -4,7 +4,7 @@ if not cryptools then exit("<color=#ff0000>Error: Missing crypto library</color>
 
 getPassword = function(userPass)
 	print("\nDeciphering " + userPass[0] + "...")
-	password = cryptools.decipher(userPass[0], userPass[1])
+	password = cryptools.decipher(userPass[1])
 	return password
 end function
 
