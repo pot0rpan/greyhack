@@ -67,7 +67,7 @@ end function
 
 PotDB._parseFile = function(file)
   parsedObjs = []
-  for line in file.content.split("\n")
+  for line in file.get_content.split("\n")
     if line == "" then continue
     parsedObjs.push(self._parse(line))
   end for
@@ -128,20 +128,20 @@ PotDB.insertOne = function(obj)
   writeFile = dbFiles[0]
   highestNum = 0
   for file in dbFiles
-    if file.content.len < writeFile.content.len then writeFile = file
+    if file.get_content.len < writeFile.get_content.len then writeFile = file
     fileNum = file.name.split(".")[0].to_int
     if typeof(fileNum) == "number" and fileNum > highestNum then highestNum = fileNum
   end for
 
   // Create new file (highestNum + 1) if smallest is over MAX_FILE_CHARS
-  if writeFile.content.len > self.MAX_FILE_CHARS then
+  if writeFile.get_content.len > self.MAX_FILE_CHARS then
     nextFileName = (highestNum + 1) + ".pdb"
     self.comp.touch(dbDir.path, nextFileName)
     writeFile = self.comp.File(dbDir.path + "/" + nextFileName)
   end if
 
   // Write to file, sorted as strings (first part of string is indexed field)
-  lines = writeFile.content.split("\n")
+  lines = writeFile.get_content.split("\n")
   if lines[0] == "" then lines = []
   lines.push(self._stringify(_obj))
   self._writeFile(writeFile, lines.sort)
@@ -230,14 +230,14 @@ PotDB.updateOne = function(query, updates)
   queryKey = query.indexes[0]
 
   for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
-    if file.content.trim == "" then continue
+    if file.get_content.trim == "" then continue
     parsedObjs = self._parseFile(file)
     if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
     index = self._binarySearch(query, parsedObjs)
     if index >= 0 then
       if not self._checkFullQuery(parsedObjs[index], query) then continue
       updated = self._updateObj(parsedObjs[index], updates)
-      lines = file.content.split("\n")
+      lines = file.get_content.split("\n")
       lines[index] = self._stringify(updated)
       self._writeFile(file, lines)
       return updated
