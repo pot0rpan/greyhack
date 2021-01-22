@@ -1,14 +1,14 @@
 import * as path from 'https://deno.land/std@0.83.0/path/mod.ts';
 
-const readArgs = (): { srcPath: string; flags: string[] } => {
+const readArgs = (): { srcPaths: string[]; flags: string[] } => {
   if (Deno.args.length < 1) {
     console.error('Invalid inputs');
-    console.error('ghc [-c] <src_file>');
+    console.error('ghc [-c] src[ src ...]');
     console.error('Use -c option to keep comments');
     Deno.exit(1);
   }
 
-  let srcPath: string = null!;
+  let srcPaths: string[] = [];
   const flags: string[] = [];
 
   // Parse both -a -b and -ab
@@ -19,16 +19,16 @@ const readArgs = (): { srcPath: string; flags: string[] } => {
         flags.push(ch);
       }
     } else {
-      srcPath = path.join(Deno.cwd(), arg);
+      srcPaths.push(path.join(Deno.cwd(), arg));
     }
   });
 
-  if (!srcPath) {
-    throw new Error('No source path was provided');
+  if (!srcPaths.length) {
+    throw new Error('No source paths were provided');
   }
 
   return {
-    srcPath,
+    srcPaths,
     flags,
   };
 };
@@ -128,28 +128,30 @@ const importDependecies = async (
 };
 
 const compile = async (handlers: LineHandlerFn[] = []) => {
-  const { srcPath, flags } = readArgs();
-  const fullSrc = await importDependecies(srcPath, flags, handlers);
+  const { srcPaths, flags } = readArgs();
+  for (const srcPath of srcPaths) {
+    const fullSrc = await importDependecies(srcPath, flags, handlers);
 
-  if (fullSrc.length > 80000) {
-    console.error('Built file will be over 80k character limit, aboring...');
-    Deno.exit(1);
+    if (fullSrc.length > 80000) {
+      console.error('Built file will be over 80k character limit, aboring...');
+      Deno.exit(1);
+    }
+
+    const destPath = path.join(
+      getParentPath(srcPath),
+      buildDistName(getFileName(srcPath))
+    );
+
+    try {
+      await Deno.writeTextFile(destPath, fullSrc);
+    } catch (err) {
+      console.error(err);
+      console.error('Could not write to output file');
+      Deno.exit(1);
+    }
+
+    console.info('Built ' + destPath);
   }
-
-  const destPath = path.join(
-    getParentPath(srcPath),
-    buildDistName(getFileName(srcPath))
-  );
-
-  try {
-    await Deno.writeTextFile(destPath, fullSrc);
-  } catch (err) {
-    console.error(err);
-    console.error('Could not write to output file');
-    Deno.exit(1);
-  }
-
-  console.info('Built ' + destPath);
 };
 
 type LineHandlerFn = (line: string, flags: string[]) => string | null;
