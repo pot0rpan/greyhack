@@ -197,7 +197,15 @@ killRouter = function()
   netSession = meta.net_use(get_router.public_ip, 0)
   if not netSession then
     globals.routerSecured = true
-    return success("Router is already killed")
+    print("Wait until admin restores?")
+    if confirm then
+      while not netSession
+        wait(3)
+        netSession = meta.net_use(get_router.public_ip, 0)
+      end while
+    else
+      return success("Router is already killed")
+    end if
   end if
 
   print("Attempt to secure router by renaming kernel_router.so?")
@@ -224,7 +232,18 @@ killRouter = function()
       routerLib = getSpecificFile(rootDir, "/lib/kernel_router.so")
       if routerLib and routerLib.has_permission("w") and corruptLib(routerLib) then
         globals.routerSecured = true
-        return success("Router kernel_router lib corrupted")
+        if user_input("Continually corrupt router if restored by admins? y/N >") == "y" then
+          while 1
+            wait(3)
+            routerLib = getSpecificFile(rootDir, "/lib/kernel_router.so")
+            if routerLib then
+              error("(" + current_date.split(" ")[1] + ") Admin restored router")
+              if corruptLib(routerLib) then success("(" + current_date.split(" ")[1] + ") Router re-secured")
+            end if
+          end while
+        else
+          return success("Router kernel corrupted, but admin may restore")
+        end if
       end if
     end if
   end for
@@ -232,7 +251,8 @@ killRouter = function()
 end function
 
 corruptLib = function(libFile)
-  return libFile.rename("_" + libFile.name) == ""
+  res = libFile.move(parent_path(libFile.path), "_" + libFile.name)
+  return res == 1
 end function
 
 killSSH = function()
