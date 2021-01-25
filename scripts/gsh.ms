@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "0.alpha"
+_GSH_VERSION_ = "1.0.0"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -2044,16 +2044,22 @@ parseAndRunCommands = function(input)
       stdio = fn(args)
 
     else
-      stdio = "Gsh: command not found: " + comm
+      stdio = "gsh: command not found: " + comm
       break
     end if
   end for
   if stdio != "" then print(stdio)
+  return stdio
 end function
 
 parseAndRunAndedCommands = function(inputStr)
   for anded in inputStr.trim.split(CONFIG.AND_OPERATOR.replace("?", "\?"))
-    parseAndRunCommands(anded.trim)
+    output = parseAndRunCommands(anded.trim)
+    lastCommand = anded.split(CONFIG.PIPE_OPERATOR)[-1].trim
+    if lastCommand.len then
+      lastCommName = lastCommand.split(" ")[0].trim
+      if output.indexOf(lastCommName + ": ") == 0 or output.indexOf("gsh: ") == 0 then break // Error
+    end if
   end for
 end function
 
