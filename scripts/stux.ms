@@ -78,8 +78,10 @@ userInputStr = function(section, ip, lan = null, perms = null)
   if ip then
     ip = _red(ip)
     sectionStr = _red("(" + section.lower + ")")
-  else
+  else if get_router then
     ip = get_router.public_ip
+  else
+    ip = "?" // When no wifi at game start
   end if
   if perms then
     if perms == "root" then
@@ -572,28 +574,35 @@ fixObjLan = function(obj)
   return obj
 end function
 
-manualOverflow = function(ip)
+manualOverflow = function(ipOrPath)
   if not meta then
     error("Metaxploit required")
     return []
   end if
 
-  port = user_input(_white("Port > ")).to_int
-  extra = false
-  if port == 0 then extra = user_input(_white("Extra argument? > "))
+  metaLib = null
+
+  if is_valid_ip(ipOrPath) then
+    port = user_input(_white("Port > ")).to_int
+    netSession = meta.net_use(ip, port)
+    if not netSession then
+      error("Metaxploit could not connect to net session")
+      return []
+    end if
+    metaLib = netSession.dump_lib
+  else
+    metaLib = meta.load(ipOrPath)
+    if not metaLib then
+      error("Metaxploit could not load local library")
+      return []
+    end if
+  end if
+
   mem = user_input(_white("Memory > "))
   val = user_input(_white("Insecure Value > "))
-  
-  router = get_router(ip)
-  if not router then router = get_switch(ip)
-  netSession = meta.net_use(ip, port)
-  if not netSession then
-    error("Metaxploit could not connect to net session")
-    return []
-  end if
-  metaLib = netSession.dump_lib
+  extra = user_input(_white("Extra argument? > "))
 
-  if extra then
+  if extra.len then
     res = metaLib.overflow(mem, val, extra)
   else
     res = metaLib.overflow(mem, val)
@@ -604,7 +613,7 @@ manualOverflow = function(ip)
   obj = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "ip": ip, "lan": extra, "perms": guessPerms(res) }
   obj = fixObjLan(obj)
 
-  print("Success")
+  print(_blue("Success"))
   return [obj]
 end function
 
@@ -674,6 +683,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
 
   for vuln in vulns
     // Try all options until one works
+    print("\n" + _white("> Overflow [" + vuln.mem + "] (" + vuln.val + ")"))
     numLoops = 1 // 1-2
     if lan and is_lan_ip(lan) then numLoops = numLoops + 1
     if typeof(newPass) == "string" and newPass.len then numLoops = numLoops + 1
@@ -689,7 +699,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
       else if newPass.len then
         res = metaLib.overflow(vuln.mem, vuln.val, newPass)
         if res == 1 then
-          print("\n" + _blue(_bold("CHANGED PASSWORD TO <i>" + newPass + "</i>, SEE ABOVE ^^^")) + "\n")
+          user_input("\n" + _blue(_bold("CHANGED PASSWORD TO <i>" + newPass + "</i>, hit Enter to continue")))
           break
         end if
       end if
@@ -969,7 +979,7 @@ findMachines = function(numOrPath)
 end function
 
 spy = function(comp, seconds)
-  if typeof(seconds) != "number" then return error("Usage: " + _bold("spy [seconds]"))
+  if typeof(seconds) != "number" then seconds = 1000000
 
   printChanges = function(last, curr)
     getString = function(strOrFile)
@@ -1292,6 +1302,8 @@ runLocal = function(objs)
       executeCode(args)
     else if comm == "info" then
       printTargetInfo(null, objects)
+    else if comm == "overflow" then
+      objects = removeDuplicateObjs(objects + manualOverflow(args))
     end if
 
     command = getUserInput("Local", null, null, guessPerms(HOST_SHELL))
@@ -2264,7 +2276,7 @@ REMOTE_COMMANDS.push({ "title": "hack [sub-router lan or port]", "desc": "Scan p
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack creds from machines connected to router" })
-REMOTE_COMMANDS.push({ "title": "overflow", "desc": "Provide exploit values manually" })
+REMOTE_COMMANDS.push({ "title": "overflow", "desc": "Manually exploit a network service" })
 
 LOCAL_COMMANDS = [{ "title": "Local Commands:" }]
 LOCAL_COMMANDS.push({ "title": "info", "desc": "Show target info and objects obtained" })
@@ -2273,7 +2285,7 @@ LOCAL_COMMANDS.push({ "title": "objects", "desc": "Show objects available from e
 LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 LOCAL_COMMANDS.push({ "title": "sudo [user] [pass]", "desc": "Escalate local shell" })
 LOCAL_COMMANDS.push({ "title": "exec [code?]", "desc": "Build and run some code locally, supply nothing for multiline" })
-// LOCAL_COMMANDS.push({ "title": "overflow", "desc": "Provide exploit values manually" })
+LOCAL_COMMANDS.push({ "title": "overflow", "desc": "Manually exploit a local library" })
 
 FILE_COMMANDS = [{ "title": "File Commands:" }]
 FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Show contents of a file" })
