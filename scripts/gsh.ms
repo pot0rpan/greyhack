@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "1.1.0"
+_GSH_VERSION_ = "1.1.1"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -73,7 +73,7 @@ MAN.env = { "d": "print all environment variables" }
 MAN.grep = { "u": "grep [-v] <pattern> <file>", "d": "print lines that match patterns", "e": "grep root /etc/passwd" }
 MAN.file = { "u": "file <file>", "d": "determine file type", "e": "file /etc/passwd" }
 MAN.find = { "u": "find <pattern> [start_dir]", "d": "search for files in a directory", "e": "find pass /etc" }
-MAN.gzip = { "u": "gzip [-d,k,c] <file>", "d": "compress or expand files", "e": "gzip hack.src" }
+// MAN.gzip = { "u": "gzip [-d,k,c] <file>", "d": "compress or expand files", "e": "gzip hack.src" }
 MAN.whoami = { "d": "print the current user of Gsh" }
 MAN.history = { "u": "history [-c]", "d": "print or clear command history", "e": "history\nhistory -c" }
 MAN.take = { "u": "take [path to new folder]", "d": "make a directory and move into it", "e": "take newFolder\ntake /etc/.secret" }
