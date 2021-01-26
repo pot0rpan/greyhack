@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "1.0.0"
+_GSH_VERSION_ = "1.1.0"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -332,7 +332,8 @@ updateConfigFileVar = function(key, value)
 end function
 
 createInputStr = function(str)
-  dict = { "CURRENT_PATH": CURRENT_PATH, "USER": ENV.USER }
+  dict = { "CURRENT_PATH": CURRENT_PATH, "USER": ENV.USER, "IP": get_router.public_ip, "LAN": get_shell.host_computer.lan_ip }
+
   if CONFIG.HOME_DIR_TILDE then
     if ENV.USER == "root" and CURRENT_PATH.indexOf("/root") == 0 then
       dict.CURRENT_PATH = CURRENT_PATH.replace("/root", "~")
@@ -1872,7 +1873,7 @@ init = function()
     lines.push("\n# Below are the available Gsh configuration variables.")
     lines.push("# These begin with 'GSH_' and have string or boolean (0 or 1) values.")
     lines.push("# Use them to customize Gsh. They will not be loaded as environment variables.")
-    lines.push("# There are 2 special variables available for use ONLY in GSH_INPUT_PROMPT: %USER% and %CURRENT_PATH%.")
+    lines.push("# There are 4 special variables available for use ONLY in GSH_INPUT_PROMPT: %USER%, %CURRENT_PATH%, %IP%, and %LAN%.")
     lines.push("# These variables in GSH_INPUT_PROMPT will be injected with up-to-date values.")
     lines.push("# The default config values are shown below, uncomment and edit to customize.\n")
     
