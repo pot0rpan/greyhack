@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "1.1.1"
+_GSH_VERSION_ = "1.1.2"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -70,7 +70,7 @@ MAN.scanlib = { "d": "scan a library for vulnerabilities", "e": "scanlib /lib/in
 MAN.scanrouter = { "d": "scan a router for vulnerabilities", "e": "scanrouter 1.1.1.1" }
 MAN.tee = { "u": "<stdin> | tee [-a] <out_file>", "d": "read from standard input and write to standard output and files", "e": "echo hello | tee hello.txt" }
 MAN.env = { "d": "print all environment variables" }
-MAN.grep = { "u": "grep [-v] <pattern> <file>", "d": "print lines that match patterns", "e": "grep root /etc/passwd" }
+MAN.grep = { "u": "grep [opt: -v, -n] <pattern> <file>", "d": "print lines that match patterns", "e": "grep root /etc/passwd" }
 MAN.file = { "u": "file <file>", "d": "determine file type", "e": "file /etc/passwd" }
 MAN.find = { "u": "find <pattern> [start_dir]", "d": "search for files in a directory", "e": "find pass /etc" }
 // MAN.gzip = { "u": "gzip [-d,k,c] <file>", "d": "compress or expand files", "e": "gzip hack.src" }
@@ -913,7 +913,7 @@ command["md5"] = function(args)
         return "md5: could not decipher password hash <b>" + arg
       end if
     end for
-    return "<b>Usage: md5 [opt: -d] [plain or user:hash]"
+    return usageFor("md5")
   end if
   return md5(args.join(" "))
 end function
