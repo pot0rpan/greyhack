@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "1.1.2"
+_GSH_VERSION_ = "1.2.1"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -70,7 +70,7 @@ MAN.scanlib = { "d": "scan a library for vulnerabilities", "e": "scanlib /lib/in
 MAN.scanrouter = { "d": "scan a router for vulnerabilities", "e": "scanrouter 1.1.1.1" }
 MAN.tee = { "u": "<stdin> | tee [-a] <out_file>", "d": "read from standard input and write to standard output and files", "e": "echo hello | tee hello.txt" }
 MAN.env = { "d": "print all environment variables" }
-MAN.grep = { "u": "grep [opt: -v, -n] <pattern> <file>", "d": "print lines that match patterns", "e": "grep root /etc/passwd" }
+MAN.grep = { "u": "grep [-v, -n] <pattern> <file>", "d": "print lines that match patterns", "e": "grep root /etc/passwd" }
 MAN.file = { "u": "file <file>", "d": "determine file type", "e": "file /etc/passwd" }
 MAN.find = { "u": "find <pattern> [start_dir]", "d": "search for files in a directory", "e": "find pass /etc" }
 // MAN.gzip = { "u": "gzip [-d,k,c] <file>", "d": "compress or expand files", "e": "gzip hack.src" }
@@ -82,6 +82,7 @@ MAN.exec = { "u": "exec [code]", "d": "execute arbitrary code, with multiline ed
 MAN.more = { "u": "more <file>\n<stdin> | more", "d": "page through text one screenful at a time", "e": "more ipList.txt\ncat ipList.txt | more" }
 MAN.crontab = { "u": "crontab [-l]", "d": "view or run cron jobs in " + DATA_PATH + "/crontab", "e": "crontab -l\ncrontab" }
 MAN.base64 = { "u": "base64 [-d] <string>", "d": "encode and decode strings", "e": "base64 Gsh\nbase64 -d R3NoIGJ5IFBvdA==\nbase64 Gsh | base64 -d" }
+MAN.which = { "u": "which <command>", "d": "locate a command", "e": "which ls" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -332,7 +333,7 @@ updateConfigFileVar = function(key, value)
 end function
 
 createInputStr = function(str)
-  dict = { "CURRENT_PATH": CURRENT_PATH, "USER": ENV.USER, "IP": get_router.public_ip, "LAN": get_shell.host_computer.lan_ip }
+  dict = { "CURRENT_PATH": CURRENT_PATH, "USER": ENV.USER, "IP": get_router.public_ip, "LAN": get_shell.host_computer.local_ip }
 
   if CONFIG.HOME_DIR_TILDE then
     if ENV.USER == "root" and CURRENT_PATH.indexOf("/root") == 0 then
@@ -1749,6 +1750,20 @@ command["base64"] = function(args)
   return b64encode(args.join(" "))
 end function
 
+command["which"] = function(args)
+  if args.len != 1 then return usageFor("which")
+  comm = args[0]
+  out = comm + " not found"
+
+  if USER_COMMANDS.indexOf(comm) != null then
+    out = DATA_PATH + "/scripts/" + comm
+  else if command.hasIndex(comm) then
+    out = "internal gsh command"
+  end if
+
+  return out
+end function
+
 command["man"] = function(args)
   if CONFIG.MAN_CLEAR_SCREEN then clear_screen
   if not args.len then
@@ -1967,7 +1982,7 @@ parseHistoryUsage = function(input)
     // Last command - n
     n = input[2:].to_int
     if lines.len >= n then return lines[n * -1].split(HISTORY_SPLIT)[-1]
-  else if typeof(input[1:].to_int) == "number" then
+  else if input.len >= 2 and typeof(input[1:].to_int) == "number" then
     // Command n
     n = input[1:].to_int - 1
     if lines.hasIndex(n) then return lines[n].split(HISTORY_SPLIT)[-1]
