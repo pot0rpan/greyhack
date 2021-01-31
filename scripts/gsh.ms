@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "1.3.2"
+_GSH_VERSION_ = "1.3.3"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -1665,7 +1665,7 @@ command["crontab"] = function(args)
     end if
 
     // Run all monthly jobs if day is 1
-    if current_date.split(" ")[0].split("-")[1] == "1" then
+    if current_date.split(" ")[0].split("-")[0] == "1" then
       for job in jobs.monthly
         parseAndRunAndedCommands(job)
       end for
