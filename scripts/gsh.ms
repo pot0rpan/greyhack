@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "1.3.1"
+_GSH_VERSION_ = "1.3.2"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -1820,7 +1820,7 @@ command["man"] = function(args)
   if args[0] == "-l" then
     lines = []
     // Print 4 columns
-    comms = MAN.indexes
+    comms = MAN.indexes + USER_COMMANDS
     comms.sort
     i = 0
     while i < comms.len
