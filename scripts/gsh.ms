@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "1.2.1"
+_GSH_VERSION_ = "1.3.0"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -83,6 +83,7 @@ MAN.more = { "u": "more <file>\n<stdin> | more", "d": "page through text one scr
 MAN.crontab = { "u": "crontab [-l]", "d": "view or run cron jobs in " + DATA_PATH + "/crontab", "e": "crontab -l\ncrontab" }
 MAN.base64 = { "u": "base64 [-d] <string>", "d": "encode and decode strings", "e": "base64 Gsh\nbase64 -d R3NoIGJ5IFBvdA==\nbase64 Gsh | base64 -d" }
 MAN.which = { "u": "which <command>", "d": "locate a command", "e": "which ls" }
+MAN["null"] = { "u": "<stdin> | null", "d": "discard standard output", "e": "nmap 1.1.1.1 | tee nmap.txt | null" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -1762,6 +1763,10 @@ command["which"] = function(args)
   end if
 
   return out
+end function
+
+command["null"] = function(_)
+  return ""
 end function
 
 command["man"] = function(args)
