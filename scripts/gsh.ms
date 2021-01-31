@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "1.3.0"
+_GSH_VERSION_ = "1.3.1"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -1784,8 +1784,9 @@ command["man"] = function(args)
     
     // And
     lines.push("\n+ The <b>and</b> operator <b>" + CONFIG.AND_OPERATOR + "</b> runs commands separately, one after the other.")
-    lines.push("<b></b>  Note: Failed commands <b>will not</b> break the command chain like they normally would.")
     lines.push("<b></b>  Example: <b>mkdir new " + CONFIG.AND_OPERATOR + " cd new")
+
+    lines.push("\nThe <b>pipe</b> and <b>and</b> characters can both be customized in <b>.gshrc")
 
     // ! History
     lines.push("\n+ The <b>!</b> character runs previous commands from the command history")
@@ -1805,8 +1806,6 @@ command["man"] = function(args)
 
     lines.push("\n- Tab completion does <b>not</b> work inside Gsh")
     lines.push("<b></b>  Something similar <i>may</i> be implemented in the future")
-
-    lines.push("\nThe <b>pipe</b> and <b>and</b> characters can be customized in <b>.gshrc")
 
     lines.push("\nYou can also create your own scripts to be loaded in as usable commands")
     lines.push("These will be available as new commands, or will override built-in Gsh commands with the same name")
