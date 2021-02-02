@@ -86,6 +86,10 @@ PotDB._writeFile = function(file, lines)
   file.set_content(strings.join("\n"))
 end function
 
+PotDB._getDbFiles = function()
+  return self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+end function
+
 // Public methods ------------------------------------
 PotDB.init = function(dbName, index)
   if not dbName then exit("You must provide a database name to <b>init()")
@@ -159,7 +163,7 @@ end function
 
 PotDB.findOne = function(query)
   queryKey = query.indexes[0]
-  for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+  for file in self._getDbFiles
     parsedObjs = self._parseFile(file)
     if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
     index = self._binarySearch(query, parsedObjs)
@@ -173,7 +177,7 @@ PotDB.findMany = function(query)
   if query.indexes.len then queryKey = query.indexes[0]
   found = []
 
-  for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+  for file in self._getDbFiles
     parsedObjs = self._parseFile(file)
 
     if queryKey then
@@ -206,7 +210,7 @@ end function
 PotDB.deleteOne = function(query)
   queryKey = query.indexes[0]
 
-  for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+  for file in self._getDbFiles
     parsedObjs = self._parseFile(file)
     if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
     index = self._binarySearch(query, parsedObjs)
@@ -229,7 +233,7 @@ end function
 PotDB.updateOne = function(query, updates)
   queryKey = query.indexes[0]
 
-  for file in self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+  for file in self._getDbFiles
     if file.get_content.trim == "" then continue
     parsedObjs = self._parseFile(file)
     if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
