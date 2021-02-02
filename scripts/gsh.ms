@@ -2024,6 +2024,7 @@ init = function()
   setupManual
 
   print("Gsh ready")
+  print("<i>Version 2.0 added a dedicated update server, check for updates with the `update` command")
 end function
 
 parseHistoryUsage = function(input)
