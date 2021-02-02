@@ -1,4 +1,10 @@
-_GSH_VERSION_ = "1.3.3"
+_GSH_VERSION_ = "2.0.0"
+
+SERVER_IP = "215.29.222.227"
+SERVER_USER = "root"
+SERVER_PASS_BASE = "SfMQ8VYHyWlvEh2bnza5FCsLPrwoJ96kX4upK0xqtci+BNmOIdD-1GR73TjAgZUe"
+SERVER_HMAC_SECRET = "eMVyv2zFLw9XpxcBODG3AUf8Hl"
+// For debugging: ACTUAL_SERVER_PASS = "2zFLwBODG39Xpxc"
 
 DATA_PATH = "/lib/gsh"
 HOST_SHELL = null
@@ -84,6 +90,7 @@ MAN.crontab = { "u": "crontab [-l]", "d": "view or run cron jobs in " + DATA_PAT
 MAN.base64 = { "u": "base64 [-d] <string>", "d": "encode and decode strings", "e": "base64 Gsh\nbase64 -d R3NoIGJ5IFBvdA==\nbase64 Gsh | base64 -d" }
 MAN.which = { "u": "which <command>", "d": "locate a command", "e": "which ls" }
 MAN["null"] = { "u": "<stdin> | null", "d": "discard standard output", "e": "nmap 1.1.1.1 | tee nmap.txt | null" }
+MAN.update = { "d": "check for and download Gsh updates" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -1769,6 +1776,54 @@ command["null"] = function(_)
   return ""
 end function
 
+command["update"] = function(_)
+  hmac = function(input)
+    alph = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    chars = input.values
+    hash = ""
+    i = current_date.split(" ")[1].split(":")[1].to_int
+    ii = 0
+    for _ in range(0, 31)
+      if i >= alph.len then i = 0
+      if ii >= chars.len then ii = 0
+      hash = hash + alph[(i * code(chars[ii])) % alph.len]
+      i = i + 1
+      ii = ii + 1
+    end for
+    return hash
+  end function
+  
+  password = SERVER_PASS_BASE + hmac(current_date + SERVER_HMAC_SECRET)
+  server = HOST_SHELL.connect_service(SERVER_IP, 22, SERVER_USER, password)
+  if not server then return "update: could not connect to Gsh server"
+  print("Connected to server")
+
+  version = server.host_computer.File("/root/version")
+  if not version then return "update: could not get latest version"
+  version = version.get_content.trim
+
+  if version != _GSH_VERSION_ then
+    print("Update available, preparing to download version " + version)
+
+    // Check server Gsh binary validity
+    print("Verifying validity of Gsh binary on server...")
+    server.launch("/root/gsh", "validate_self")
+    checkFile = server.host_computer.File("/root/.ck")
+    hmac = md5(current_date + SERVER_PASS_BASE)
+    if not checkFile or checkFile.get_content.trim != hmac then
+      return "update: <color=red>GSH BINARY VERIFICATION FAILED</color>\nGsh server may be compromised, aborting to avoid malicious download"
+    end if
+
+    // Download valid updated binary
+    print("Verification complete, downloading...\n") // newline or scp overwrites
+    res = server.scp("/root/gsh", program_path.split("/")[:-1].join("/"), HOST_SHELL)
+    if res != 1 then return "update: could not download update"
+    return "Update complete, restart Gsh"
+  end if
+  
+  return "Gsh already up to date"
+end function
+
 command["man"] = function(args)
   if CONFIG.MAN_CLEAR_SCREEN then clear_screen
   if not args.len then
@@ -2099,6 +2154,16 @@ run = function()
   end while
 end function
 
+
+if params.len and params[0] == "validate_self" then
+  // Populate a file with a secret only a valid Gsh could know
+  // This is used in `update` command to verify server Gsh binary before downloading
+  get_shell.host_computer.touch("/root", ".ck")
+  hmacFile = get_shell.host_computer.File("/root/.ck")
+  hmac = md5(current_date + SERVER_PASS_BASE)
+  hmacFile.set_content(hmac)
+  exit
+end if
 
 print("<color=white><smallcaps><size=115%><b>Gsh</b></size></smallcaps> v" + _GSH_VERSION_ + " by Pot")
 init
