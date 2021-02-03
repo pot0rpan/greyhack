@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "2.0.0"
+_GSH_VERSION_ = "2.0.1"
 
 SERVER_IP = "215.29.222.227"
 SERVER_USER = "root"
@@ -1813,6 +1813,7 @@ command["update"] = function(_)
     if not checkFile or checkFile.get_content.trim != hmac then
       return "update: <color=red>GSH BINARY VERIFICATION FAILED</color>\nGsh server may be compromised, aborting to avoid malicious download"
     end if
+    checkFile.set_content("")
 
     // Download valid updated binary
     print("Verification complete, downloading...\n") // newline or scp overwrites
