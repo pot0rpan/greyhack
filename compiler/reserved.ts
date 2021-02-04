@@ -1,0 +1,138 @@
+const keywords = [
+  'if',
+  'then',
+  'else',
+  'continue',
+  'break',
+  'for',
+  'in',
+  'while',
+  'end',
+];
+const system = [
+  'globals',
+  'locals',
+  'print',
+  'wait',
+  'time',
+  'typeof',
+  'md5',
+  'get_router',
+  'get_shell',
+  'nslookup',
+  'whois',
+  'is_valid_ip',
+  'is_lan_ip',
+  'command_info',
+  'current_date',
+  'current_path',
+  'parent_path',
+  'home_dir',
+  'launch_path',
+  'program_path',
+  'active_user',
+  'user_mail_address',
+  'user_bank_number',
+  'format_columns',
+  'user_input',
+  'include_lib',
+  'bitwise',
+  'clear_screen',
+  'exit',
+  'range',
+];
+const router = [
+  'public_ip',
+  'local_ip',
+  'device_ports',
+  'computers_lan_ip',
+  'ping_port',
+  'port_info',
+  'used_ports',
+  'bssid_name',
+  'essid_name',
+];
+const computer = [
+  'change_password',
+  'create_user',
+  'create_group',
+  'create_folder',
+  'close_program',
+  'connect_wifi',
+  'delete_user',
+  'delete_group',
+  'groups',
+  'network_devices',
+  'get_ports',
+  'is_network_active',
+  'lan_ip',
+  'show_procs',
+  'touch',
+  'wifi_networks',
+  'File',
+];
+const file = [
+  'copy',
+  'move',
+  'rename',
+  'chmod',
+  'set_content',
+  'set_group',
+  'group',
+  'path',
+  'content',
+  'is_binary',
+  'is_folder',
+  'has_permission',
+  'set_owner',
+  'owner',
+  'permissions',
+  'parent',
+  'name',
+  'size',
+  'delete',
+  'get_folders',
+  'get_files',
+];
+const port = ['get_lan_ip', 'is_closed', 'port_number'];
+const shell = [
+  'host_computer',
+  'start_terminal',
+  'connect_service',
+  'scp',
+  'launch',
+  'build',
+  'put',
+];
+const crypto = ['aircrack', 'aireplay', 'airmon', 'decipher', 'smtp_user_list'];
+const metalib = ['overflow', 'lib_name', 'version'];
+const metaxploit = [
+  'load',
+  'net_use',
+  'rshell_client',
+  'rshell_server',
+  'scan',
+  'scan_address',
+  'sniffer',
+];
+const netsession = ['dump_lib'];
+
+const reservedWords: string[] = [
+  ...new Set(
+    [
+      keywords,
+      system,
+      router,
+      computer,
+      file,
+      port,
+      shell,
+      crypto,
+      metalib,
+      metaxploit,
+      netsession,
+    ].flat()
+  ),
+];
+
+export default reservedWords;
