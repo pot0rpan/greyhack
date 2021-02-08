@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "2.0.1"
+_GSH_VERSION_ = "2.0.2"
 
 SERVER_IP = "215.29.222.227"
 SERVER_USER = "root"
@@ -2025,7 +2025,6 @@ init = function()
   setupManual
 
   print("Gsh ready")
-  print("<i>Version 2.0 added a dedicated update server, check for updates with the `update` command")
 end function
 
 parseHistoryUsage = function(input)
