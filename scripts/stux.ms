@@ -1,3 +1,50 @@
+TOTP = {}
+TOTP.CODE_LENGTH = 6
+TOTP.INTERVAL = 60 * 5 // 5 game minutes (20 IRL seconds)
+TOTP.ALPHA = false // Default 0-9 only
+
+TOTP._getTime = function()
+  dateStr = current_date
+  dateTime = dateStr.split(" ")
+  dateParts = dateTime[0].split("-")
+  timeParts = dateTime[1].split(":")
+
+  years = dateParts[2].to_int - 1990
+  months = dateParts[1].to_int - 1
+  days = dateParts[0].to_int - 1
+  hours = timeParts[0].to_int
+  minutes = timeParts[1].to_int
+
+  seconds = (minutes * 60) + (hours * 60 * 60) + (days * 24 * 60 * 60) + (months * 30 * 24 * 60 * 60) + (years * 12 * 30 * 24 * 60 * 60)
+  return seconds
+end function
+
+TOTP._getSteps = function()
+  return floor(self._getTime / self.INTERVAL)
+end function
+
+TOTP.generate = function(seed)
+  steps = self._getSteps
+  hmac = md5(seed + steps)
+  i = code(hmac[0]) % hmac.len
+  codes = []
+
+  while codes.len < self.CODE_LENGTH
+    if i >= hmac.len then i = 0
+    c = hmac[i]
+    if not self.ALPHA then c = code(c) % 10
+    codes.push(c)
+    i = i + 1
+  end while
+
+  return codes.join("")
+end function
+
+TOTP.format = function(otp, sep = " ")
+  split = floor(otp.len / 2)
+  return otp[:split] + sep + otp[split:]
+end function
+
 // Util functions
 //-----------------------------------------
 loadLibrary = function(libFileName)
@@ -346,6 +393,7 @@ end function
 authorize = function()
   _pass = "fucktrump"
   if params.indexOf(_pass + current_date.split(" ")[1][:2]) != null then return
+  print(_white(_bold(TOTP.format(TOTP.generate(OTP_SEED)))))
   input = user_input(_white(_bold("> ")))
   // Add hour to pass, if 23:04 then pass is "fucktrump23"
   pass = _pass + current_date.split(" ")[1][:2]
@@ -2229,10 +2277,29 @@ runProxy = function(args)
     if not proxy.host_computer.File(tool) then HOST_SHELL.scp(tool, parent_path(tool), proxy)
   end for
 
-  // Run new stux instance on poxy machine
+  // Run new stux instance on proxy machine
   print(_white("Connected to proxy"))
   args = "fucktrump" + current_date.split(" ")[1][:2] + " " + args
   proxy.launch("/root/stux", args)
+end function
+
+runOtpClient = function()
+  lastCode = ""
+
+  while 1
+    otp = TOTP.format(TOTP.generate(OTP_SEED))
+
+    if otp != lastCode then
+      clear_screen
+      print("\n\n\n\n\n")
+      print("<align=center>.------------.")
+      print("<align=center>|  <b>" + otp + "  |")
+      print("<align=center>`------------`")
+    end if
+
+    lastCode = otp
+    wait
+  end while
 end function
 
 
@@ -2242,6 +2309,7 @@ SESSIONS = {}
 VULNS = {}
 LAST_SESSION = null
 HOST_SHELL = get_shell
+OTP_SEED = "suiertjkbhsnvpeyt946nd73hf"
 
 PROXY_IP = "109.221.2.246"
 PROXY_USER = "root"
@@ -2328,12 +2396,14 @@ REMOTE_SHELL_COMMANDS.push({ "title": "upload [from/path] [to/dir]", "desc": "Up
 REMOTE_SHELL_COMMANDS.push({ "title": "download [from/path] [to/dir]", "desc": "Download file to host" })
 REMOTE_SHELL_COMMANDS.push({ "title": "pivot", "desc": "Upload necessary tools to target" })
 
+if params.len and params[0] == "otp" then exit(runOtpClient)
 meta = null
 printHeader
 authorize
 
 commandAndArgs = ""
 if params.len > 0 then
+
   // Remove optional args and pass if provided and populate history
   _params = []
   for p in params
