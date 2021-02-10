@@ -48,4 +48,5 @@ remote = get_shell.connect_service(creds.ip, creds.port, creds.user, creds.pass)
 if remote then
   print("SUCCESS")
   user_input("Hit Enter to start terminal")
+  remote.start_terminal
 end if
