@@ -1352,6 +1352,8 @@ runLocal = function(objs)
       printTargetInfo(null, objects)
     else if comm == "overflow" then
       objects = removeDuplicateObjs(objects + manualOverflow(args))
+    else if comm == "sniffer" or comm == "snif" then
+      sniffer()
     end if
 
     command = getUserInput("Local", null, null, guessPerms(HOST_SHELL))
@@ -2262,6 +2264,9 @@ zipBomb = function(comp)
   end for
 end function
 
+// Other stuff
+//-----------------------------------------
+
 runProxy = function(args)
   if not is_valid_ip(PROXY_IP) or user_input(_white("Use hardcoded proxy? y/n > ")).lower != "y" then
     globals.PROXY_IP = user_input(_white("IP > "))
@@ -2302,6 +2307,11 @@ runOtpClient = function()
   end while
 end function
 
+sniffer = function()
+  if not meta then return error("Metaxploit required")
+  print(_white("Listening..."))
+  print(meta.sniffer(true))
+end function
 
 PROGRAM_NAME = "stux"
 HISTORY = []
@@ -2354,6 +2364,7 @@ LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object"
 LOCAL_COMMANDS.push({ "title": "sudo [user] [pass]", "desc": "Escalate local shell" })
 LOCAL_COMMANDS.push({ "title": "exec [code?]", "desc": "Build and run some code locally, supply nothing for multiline" })
 LOCAL_COMMANDS.push({ "title": "overflow", "desc": "Manually exploit a local library" })
+LOCAL_COMMANDS.push({ "title": "sniffer", "desc": "Listen for network connections" })
 
 FILE_COMMANDS = [{ "title": "File Commands:" }]
 FILE_COMMANDS.push({ "title": "cat [file]", "desc": "Show contents of a file" })
