@@ -18,6 +18,10 @@ info = function(str)
   print(color.apply(color.INFO, str))
 end function
 
+isAParam = function(p)
+  return params.indexOf(p) != null
+end function
+
 // Search array for a value (not deep)
 // @value: Any value to search for
 // @array: List to search through
@@ -188,6 +192,7 @@ getSpecificFile = function(file, path)
 end function
 
 killRouter = function()
+  info("Attempting to kill router")
   meta = loadMeta
   if not meta then return error("Could not find Metaxploit")
 
@@ -197,19 +202,8 @@ killRouter = function()
   netSession = meta.net_use(get_router.public_ip, 0)
   if not netSession then
     globals.routerSecured = true
-    print("Wait until admin restores?")
-    if confirm then
-      while not netSession
-        wait(3)
-        netSession = meta.net_use(get_router.public_ip, 0)
-      end while
-    else
-      return success("Router is already killed")
-    end if
+    return success("Router is already inaccessible")
   end if
-
-  print("Attempt to secure router by renaming kernel_router.so?")
-  if not confirm then return
 
   metaLib = netSession.dump_lib
   if not metaLib then return error("Router kernel_router lib not found")
@@ -328,15 +322,10 @@ lockdown = function()
   end if
 end function
 
-confirm = function()
-  return user_input("y/n >").lower == "y"
-end function
-
 secureNetwork = function()
   // Lock down SSH if available
   if get_shell.host_computer.File("/lib/libssh.so") then
-    print("Kill SSH by renaming libssh.so?")
-    if confirm then killSSH
+    if shouldKillSsh then killSSH
   else if get_shell.host_computer.File("/lib/_libssh.so") then
     success("SSH lib already renamed")
     globals.sshSecured = true
@@ -345,16 +334,24 @@ secureNetwork = function()
     globals.sshSecured = true
   end if
 
-  killRouter
+  if shouldKillRouter then killRouter
 end function
 
 
 globals.isServer = false
 globals.routerSecured = false
 globals.sshSecured = false
+globals.shouldKillRouter = false
+globals.shouldKillSsh = false
 
 if active_user != "root" then exit("Must be ran as root")
 if get_shell.host_computer.File("/server") and user_input("Server detected, hit Enter to confirm\n") == "" then globals.isServer = true
+
+if isAParam("-h") or isAParam("--help") or isAParam("help") then
+  exit("Usage: lockdown [-s, --ssh] [-r, --router]")
+end if
+if isAParam("-r") or isAParam("--router") then shouldKillRouter = true
+if isAParam("-s") or isAParam("--ssh") then shouldKillSsh = true
 
 cleanup
 lockdown
