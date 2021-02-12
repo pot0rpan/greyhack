@@ -1,25 +1,35 @@
 DOMAIN_LIST_PATH = "/etc/IPs"
 DOMAIN_PASS_SECRET = "secret" // see generatePassword()
+DEFAULT_SELLER = "SERVER_BTC_ADDRESS"
+DEFAULT_PRICE = 10
+RECORD_SPLIT = "::"
+
 ROOT_PASS = "1111"
 USER_NAME = "dns"
 USER_PASS = "goodluck"
 
-generatePassword = function(ip)
-  return md5(DOMAIN_PASS_SECRET + ip)[:15]
+Domain = { "ip": "", "url": "", "seller": DEFAULT_SELLER, "price": DEFAULT_PRICE }
+Domain._new = function(ip, sellerBTC = null, price = null)
+  d = new Domain
+  d.ip = ip
+  d.url = whois(ip).split("\n")[1].replace("Domain name: ", "")
+  if sellerBTC then d.seller = sellerBTC
+  if price then d.price = price
+  return d
 end function
 
-newDomain = function(ip)
-  url = whois(ip).split("\n")[1].replace("Domain name: ", "")
-  return { "ip": ip, "url": url }
+generatePassword = function(ip)
+  return md5(DOMAIN_PASS_SECRET + ip)[:15]
 end function
 
 loadDomains = function()
   file = comp.File(DOMAIN_LIST_PATH)
   if not file then exit("An error occurred")
   domains = []
-  for ip in file.get_content.split("\n")
-    if is_valid_ip(ip) then
-      domains.push(newDomain(ip))
+  for line in file.get_content.split("\n")
+    split = line.split(RECORD_SPLIT)
+    if split.len == 3 and is_valid_ip(split[0]) then
+      domains.push(Domain._new(split[0], split[1], split[2].to_int))
     end if
   end for
   return domains
@@ -27,10 +37,14 @@ end function
 
 printDomains = function(domains)
   clear_screen
-  print("<align=center>-- AVAILABLE DOMAINS --")
+  print("<b><align=center>-- AVAILABLE DOMAINS --")
+  lines = ["URL SELLER PRICE"]
   for d in domains
-    print(d.url)
+    seller = "DNS"
+    if d.seller != DEFAULT_SELLER then seller = "User"
+    lines.push(d.url + " " + seller + " " + d.price)
   end for
+  print(format_columns(lines.join("\n")))
 end function
 
 purchaseDomain = function(domains)
@@ -44,7 +58,10 @@ purchaseDomain = function(domains)
   end for
   if not domain then return print("Domain not found")
 
+  print("Price is " + domain.price + " BTC")
+  userBTC = user_input("Your BTC Address >")
   // TODO: BTC payment
+  return print("<color=red>Payment declined")
 
   // Delete entry from file
   file = comp.File(DOMAIN_LIST_PATH)
@@ -66,17 +83,14 @@ end function
 addDomain = function(domains)
   ip = user_input("IP >")
   if not is_valid_ip(ip) then return print("Invalid IP")
+  if ip == get_router.public_ip then return print("Nice try")
   pass = user_input("Root Password >", 1)
 
   remote = get_shell.connect_service(ip, 22, "root", pass)
   if not remote then return print("Could not connect")
 
   // Change password
-  res = remote.host_computer.change_password("root", generatePassword(ip))
-  if res != 1 then
-    print(res)
-    return print("Could not secure server")
-  end if
+  remote.host_computer.change_password("root", generatePassword(ip))
 
   // Secure server
   root = remote.host_computer.File("/")
@@ -84,14 +98,24 @@ addDomain = function(domains)
   root.chmod("g-wrx", 1)
   root.chmod("o-wrx", 1)
 
+  print("Machine secured")
+
+  price = -1
+  while typeof(price) != "number" or price < 0
+    price = user_input("Sale price >")
+    if price == "" then break
+    price = price.to_int
+  end while
+  sellerBTC = user_input("Your BTC address >")
+
   // Add IP to file
   file = comp.File(DOMAIN_LIST_PATH)
-  file.set_content((file.get_content.split("\n") + [ip]).join("\n"))
+  entry = [ip, sellerBTC, price].join(RECORD_SPLIT)
+  file.set_content((file.get_content.split("\n") + [entry]).join("\n"))
+  d = Domain._new(ip, sellerBTC, price)
+  domains.push(d)
 
-  domains.push(newDomain(ip))
-  print("Domain added")
-
-  // TODO: BTC payment
+  print("Domain added: " + d.url)
 end function
 
 init = function()
@@ -138,11 +162,12 @@ end function
 comp = get_shell("root", ROOT_PASS).host_computer
 init
 domains = loadDomains
+clear_screen
 
 while 1
   opts = ["", "[1] See available domains"]
   opts.push("[2] Purchase a domain")
-  opts.push("[3] Add a domain")
+  opts.push("[3] Sell a domain")
 
   print(opts.join("\n"))
   input = user_input(">").to_int

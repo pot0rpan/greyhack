@@ -25,7 +25,7 @@ FOLDERS = ["TOOLS","VIRUSES","SOURCES","OTHERS"] //=>  this is where you change 
 
 
 CMDS = {}
-if program_path.split("/")[-1] == "sudo" then exit(COLOR_2+"Do not run BTCshop with ""sudo""! Use ""sudo -s"" if you want to run it as root.")
+if launch_path.split("/")[-1] == "sudo" then exit(COLOR_2+"Do not run BTCshop with ""sudo""! Use ""sudo -s"" if you want to run it as root.")
 ShopServer = get_shell.connect_service(ShopServerIP,ShopServerPort,ShopServerUser,ShopServerPass)
 if not ShopServer then exit(COLOR_2+"Shop can not connect.")
 ShopComputer = ShopServer.host_computer
@@ -94,7 +94,7 @@ if params.len == 6 then
 		file = ShopComputer.File("/server/shop/"+file_path)
 		InfoFile = ShopComputer.File("/server/info/"+file_path.split("/")[-1]+".info")
 		if not file or not InfoFile then exit(COLOR_2+"File could not be found.")
-		InfoLine = InfoFile.content.split("\n")
+		InfoLine = InfoFile.get_content.split("\n")
 		if RestrictDelete and params[0] != InfoLine[0] then exit(COLOR_2+"You don't own this file.")
 		user_input(COLOR_1+"Are you sure you want to remove "+file_path.split("/")[-1]+" from the shop?\nPress enter to continue...")
 		InfoFile.delete
@@ -105,7 +105,7 @@ if params.len == 6 then
 	download = ShopServer.scp(params[2], home_dir, get_shell)
 	if not download then exit(COLOR_2+"Download failed")
 	InfoFile = ShopServer.host_computer.File("/server/info/"+params[2].split("/")[-1]+".info")
-	InfoLine = InfoFile.content.split("\n")
+	InfoLine = InfoFile.get_content.split("\n")
 	InfoFile.set_content(InfoLine[0]+"\n"+InfoLine[1]+"\n"+str(InfoLine[2].val+1)+"\n"+InfoLine[3])
 	exit(COLOR_1+"File Downloaded To " + home_dir)
 end if
@@ -116,7 +116,7 @@ end if
 CMDS.HELP = function()
 	return ("
 	<b><u>Guide to help you setup your own shop with the ShopTemplate.src.</u></b>\n
-	<b>1. Download the ShopTemplate.src from 95.19.24.42</b>
+	<b>1. Download the ShopTemplate.src from 11.170.0.227</b>
 	<b>2. Open the file with CodeEditor.exe</b>
 	
 	<b>3. At the top you will find 3 types of settings, we will start with the ""Shop settings"":</b>
@@ -175,8 +175,9 @@ INFORMATION = ["Welcome to a open source shop with","BTC client support.","Use t
 
 //BTC client transaction
 BTC = function(file)
-	if not Computer.File(home_dir+"/BTC") then exit(COLOR_2+home_dir+"/BTC missing. Download the BTC client from 95.19.24.42")
-	InfoFile = ShopComputer.File("/server/info/"+file.name+".info").content.split("\n")
+	if not Computer.File(home_dir+"/BTC") then exit(COLOR_2+home_dir+"/BTC missing. Download the BTC client from 11.170.0.227")
+	if not has_permission(Computer.File(home_dir), "w") then exit(COLOR_2+"Missing permission to download to "+home_dir)
+	InfoFile = ShopComputer.File("/server/info/"+file.name+".info").get_content.split("\n")
 	user_input("Buying: "+ file.name + " for: " + InfoFile[1] + " BTC. Starting BTC client...\nPress enter to continue...")
 	//BTC: [action] [payee] [pass] [taker] [money] [shop_data]
 	random = str(rnd())
@@ -200,14 +201,14 @@ MAIN = function(MENUS,INFO)
 		if typeof(menu) == "file" then 
 			menu = menu.name
 			InfoFile = ShopComputer.File("/server/info/"+menu+".info")
-			if InfoFile then INFO[i] = "Seller: "+InfoFile.content.split("\n")[0]
+			if InfoFile then INFO[i] = "Seller: "+InfoFile.get_content.split("\n")[0]
 		end if
 		
 		if menu == "" then print(menu)
 		nr = str("["+i+"]  ")
 		if menu != "" then print(COLOR_1+nr+menu+Space[:20-(menu.len+nr.len)]+COLOR_4+"| "+COLOR_3+INFO[i])
 		if InfoFile then
-			InfoLine = InfoFile.content.split("\n")
+			InfoLine = InfoFile.get_content.split("\n")
 			print(COLOR_1+"|"+Space[:19]+COLOR_4+"| "+COLOR_3+"Price: "+InfoLine[1])
 			print(COLOR_1+"|"+Space[:19]+COLOR_4+"| "+COLOR_3+"Downloads: "+InfoLine[2])
 			print(COLOR_1+"|"+Space[:19]+COLOR_4+"| "+COLOR_3+InfoLine[3])
