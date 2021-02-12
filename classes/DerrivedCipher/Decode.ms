@@ -17,6 +17,11 @@ Decode = function(password)
   // Verify hmac of current_date appended to password,
   // it should only be valid if the entire password was valid and it got decoded properly
   validHmac = hmac(current_date + CONFIG.HMAC_SECRET)
-  if decoded[-32:] == validHmac then return CONFIG.LOGIN_PASS
+  isValid = false
+  if decoded[-32:] == validHmac then isValid = true
+  
+  wait(5) // Invalidate the current OTP
+
+  if isValid then return CONFIG.LOGIN_PASS
   return decoded
 end function
