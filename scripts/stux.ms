@@ -417,6 +417,9 @@ summarizeRequirements = function(reqs)
     else if req.indexOf("registered") != null then
       num = req.split(" ")[-1].replace(".", "")
       _reqs.push(num + " registered users")
+    else if req.indexOf("port forwarding") != null then
+      num = req.split(" ")[0]
+      _reqs.push(num + " ports forwarded")
     else
       _reqs.push(req)
     end if
@@ -2106,16 +2109,17 @@ printGroups = function(comp, user)
 end function
 
 addBackdoorUser = function(comp)
-  addUserRes = comp.create_user("stux", "stux")
+  user = user_input(_white("User name > "))
+  addUserRes = comp.create_user(user, "stux")
   if addUserRes == 1 then
-    print(_white("Created new user " + _bold("stux:stux")))
+    print(_white("Created new user " + _bold(user + ":stux")))
 
     original = { "owner": "guest", "group": "guest" }
     if comp.File("/home/guest") then
       original.owner = comp.File("/home/guest").owner
       original.group = comp.File("/home/guest").group
     end if
-    if comp.File("/home/stux").move("/home", "guest") == 1 then
+    if comp.File("/home/" + user).move("/home", "guest") == 1 then
       print(_white("Hid new user home directory"))
       comp.File("/home/guest").set_owner(original.owner, 1)
       comp.File("/home/guest").set_group(original.group, 1)
@@ -2123,7 +2127,7 @@ addBackdoorUser = function(comp)
       error("Could not hide new user home directory")
     end if
 
-    if comp.create_group("stux", "root") == 1 then
+    if comp.create_group(user, "root") == 1 then
       print(_white("Added user to root group"))
       sudo = comp.File("/bin/sudo")
       if sudo and sudo.chmod("o+x") == "" then print(_white("Added o+x perms for /bin/sudo"))
@@ -2138,7 +2142,7 @@ addBackdoorUser = function(comp)
       lines = []
       for line in passwd.get_content.split("\n")
         if line.indexOf("root") == 0 then print(_white("Found root hash:\n" + _grey(line)))
-        if line.indexOf("stux") != 0 then lines.push(line)
+        if line.indexOf(user) != 0 then lines.push(line)
       end for
       passwd.set_content(lines.join("\n"))
       print(_white("Removed new user from /etc/passwd"))
@@ -2146,7 +2150,7 @@ addBackdoorUser = function(comp)
     print(_white("Backdoor complete"))
   else if typeof(addUserRes) == "string" and addUserRes.indexOf("already exists") != null then
     print(_white("Backdoor user already exists"))
-    if comp.groups("stux").indexOf("root") != null then print(_white("User already in root group"))
+    if comp.groups(user).indexOf("root") != null then print(_white("User already in root group"))
   else
     error("Backdoor failed, could not create hidden user")
   end if
