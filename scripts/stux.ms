@@ -400,6 +400,30 @@ authorize = function()
   if input != pass then selfDestruct
 end function
 
+summarizeRequirements = function(reqs)
+  _reqs = []
+  for req in reqs
+    if req.indexOf("namespace") != null then
+      // Lib at version x
+      split = req.split("<b>")
+      lib = split[1].split("</b>")[0]
+      version = split[2].split("</b>")[0]
+      _reqs.push(lib + " v" + version)
+    else if req.indexOf("root") != null then
+      // Active root user
+      _reqs.push("Active root user")
+    else if req.indexOf("an active") != null then
+      _reqs.push("Active user")
+    else if req.indexOf("registered") != null then
+      num = req.split(" ")[-1].replace(".", "")
+      _reqs.push(num + " registered users")
+    else
+      _reqs.push(req)
+    end if
+  end for
+  return _reqs
+end function
+
 scanLib = function(metaLib)
   mems = meta.scan(metaLib)
   results = []
@@ -409,7 +433,9 @@ scanLib = function(metaLib)
     _vals = scanRes.split("Unsafe check: ")[1:]
     for _val in _vals
       val = _val.split("<b>")[1].split("</b>")[0]
-      results.push({ "mem": mem, "val": val })
+      reqs = _val.split("Buffer overflow.")[1].trim.replace("* ", "").split("\n")
+      if reqs[0] == "" then reqs = []
+      results.push({ "mem": mem, "val": val, "reqs": summarizeRequirements(reqs) })
     end for
   end for
 
@@ -427,7 +453,7 @@ scanLib = function(metaLib)
 
     out = []
     for vuln in results
-      out.push(vuln.mem + "::" + vuln.val)
+      out.push(vuln.mem + "::" + vuln.val + "::" + vuln.reqs.join(",,"))
     end for
 
     vulnsFile.set_content(out.join("\n"))
@@ -451,8 +477,10 @@ loadVulns = function(metaLib)
     vulns = []
     for line in vulnsFile.get_content.split("\n")
       split = line.split("::")
-      if split.len != 2 then continue
-      vulns.push({ "mem": split[0], "val": split[1] })
+      if split.len < 2 then continue
+      reqs = split[2].split(",,")
+      if reqs[0] == "" then reqs = []
+      vulns.push({ "mem": split[0], "val": split[1], "reqs": reqs })
     end for
     if vulns.len then
       VULNS[key] = vulns
@@ -732,6 +760,7 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
   for vuln in vulns
     // Try all options until one works
     print("\n" + _white("> Overflow [" + vuln.mem + "] (" + vuln.val + ")"))
+    print(_red("Requires: " + vuln.reqs.join(", ")))
     numLoops = 1 // 1-2
     if lan and is_lan_ip(lan) then numLoops = numLoops + 1
     if typeof(newPass) == "string" and newPass.len then numLoops = numLoops + 1
