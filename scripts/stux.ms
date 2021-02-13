@@ -218,7 +218,7 @@ getFiles = function(dir, keyword)
 	res = []
   
   for file in files
-    if keyword == "all" or file.path.indexOf(keyword) then
+    if keyword == "all" or file.path.indexOf(keyword) != null then
       type = "txt"
       if file.is_binary then type = "bin"
       description = file.permissions + " " + getPermsStr(file) + " " + file.path + " " + file.owner + " " + file.group + " " + file.size + " " + type
@@ -234,7 +234,7 @@ getFolders = function(dir, keyword)
 	res = []
   
   for folder in folders
-    if keyword == "all" or folder.path.indexOf(keyword) then
+    if keyword == "all" or folder.path.indexOf(keyword) != null then
       description = folder.permissions + " " + getPermsStr(folder) + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size + " dir"
       res.push({ "obj": folder, "desc": description }) 
     end if
