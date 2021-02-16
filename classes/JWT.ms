@@ -5,7 +5,7 @@
 // https://tools.ietf.org/html/rfc7515
 ///
 
-JWT = { "_hmac": @md5 }
+JWT = { "_hmac": @md5, "_hmac_alg": "md5" }
 
 // @return {Number} Seconds elapsed in Grey Hack since 1-1-1990 00:00
 JWT._getTime = function()
@@ -63,7 +63,7 @@ JWT.sign = function(payload, key, expiration = null)
     payload.exp = payload.iat + expiration
   end if
 
-  header = self._stringifyJSON({ "alg": "md5", "typ": "JWT" })
+  header = self._stringifyJSON({ "alg": self._hmac_alg, "typ": "JWT" })
   b64Header = Base64.encodeURL(header)
   b64Payload = Base64.encodeURL(self._stringifyJSON(payload))
 
