@@ -65,16 +65,18 @@ checkOnlinePlayers = function()
     if target.playerLan != "" then
       str = target.ip + " " + target.playerLan + " "
       if getLans(target.ip).indexOf(target.playerLan) != null then
-        str = str + "YES"
+        str = str + "ONLINE"
       else
-        str = str + "NO"
+        str = str + "OFFLINE"
       end if
       players.push(str)
     end if
   end for
 
-  heading = "IP LAN ONLINE\n"
-  print("\n" + format_columns(heading + players.join("\n")) + "\n")
+  heading = "IP LAN STATUS\n"
+  formatted = format_columns(heading + players.join("\n"))
+  formatted = formatted.replace("ONLINE", "<color=green>ONLINE</color>").replace("OFFLINE", "<color=red>OFFLINE</color>")
+  print("\n" + formatted + "\n")
 end function
 
 manuallyAddIp = function()
