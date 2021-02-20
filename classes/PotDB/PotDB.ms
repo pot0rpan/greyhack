@@ -58,6 +58,57 @@ PotDB._binarySearch = function(query, array, from, to)
   return -1
 end function
 
+// Finds min/max index of matches after binary search finds a starting point
+// Returns tuple [minIndex, maxIndex] of indexes matching first query key
+PotDB._zigzagSearch = function(query, array, startIndex)
+  queryKey = query.indexes[0]
+  minIx = startIndex
+  maxIx = startIndex
+
+  // Find min matching index
+  i = startIndex - 1
+  while i >= 0
+    if array[i][queryKey] != query[queryKey] then break
+    minIx = i
+    i = i - 1
+  end while
+
+  // Find max matching index
+  i = startIndex + 1
+  while i < array.len
+    if array[i][queryKey] != query[queryKey] then break
+    maxIx = i
+    i = i + 1
+  end while
+
+  // Return tuple of min and max
+  return [minIx, maxIx]
+end function
+
+// Returns sorted array of matching indexes
+PotDB._searchArr = function(query, array)
+  sorted = array[0:] // Copy because sort mutates
+  queryKey = query.indexes[0]
+  if queryKey != self.index then sorted.sort(queryKey)
+
+  // Find a match to start with
+  startIndex = self._binarySearch(query, sorted)
+  if startIndex < 0 then return []
+
+  // Get min/max index of objs matching first query key
+  minMax = self._zigzagSearch(query, sorted, startIndex)
+
+  // Filter by full query, add index of match locations in unsorted array
+  matchingIndexes = []
+  i = minMax[0]
+  while i <= minMax[1]
+    if self._checkFullQuery(sorted[i], query) then matchingIndexes.push(array.indexOf(sorted[i]))
+    i = i + 1
+  end while
+
+  return matchingIndexes.sort
+end function
+
 PotDB._checkFullQuery = function(obj, query)
   for key in query.indexes
     if obj[key] != query[key] then return false
@@ -165,9 +216,8 @@ PotDB.findOne = function(query)
   queryKey = query.indexes[0]
   for file in self._getDbFiles
     parsedObjs = self._parseFile(file)
-    if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
-    index = self._binarySearch(query, parsedObjs)
-    if index >= 0 and self._checkFullQuery(parsedObjs[index], query) then return parsedObjs[index]
+    matchingIndexes = self._searchArr(query, parsedObjs)
+    if matchingIndexes.len then return parsedObjs[matchingIndexes[0]]
   end for
   return null
 end function
@@ -180,27 +230,14 @@ PotDB.findMany = function(query)
   for file in self._getDbFiles
     parsedObjs = self._parseFile(file)
 
-    if queryKey then
-      if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
-    else
+    if queryKey == null then
       // Add all objects and go to next file if query is empty {}
       found = found + parsedObjs
       continue
     end if
 
-    // Binary search to make sure matching objects exist in this file
-    if self._binarySearch(query, parsedObjs) < 0 then continue
-    
-    // Linear search until better idea
-    started = false
-    for obj in parsedObjs
-      if obj[queryKey] == query[queryKey] then
-        started = true
-        if self._checkFullQuery(obj, query) then found.push(obj)
-      else if started == true then
-        // Since sorted, no more in this file should match
-        break
-      end if
+    for index in self._searchArr(query, parsedObjs)
+      found.push(parsedObjs[index])
     end for
   end for
 
@@ -212,11 +249,10 @@ PotDB.deleteOne = function(query)
 
   for file in self._getDbFiles
     parsedObjs = self._parseFile(file)
-    if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
-    index = self._binarySearch(query, parsedObjs)
+    matchingIndexes = self._searchArr(query, parsedObjs)
 
-    if index >= 0 then
-      if not self._checkFullQuery(parsedObjs[index], query) then continue
+    if matchingIndexes.len then
+      index = matchingIndexes[0]
       if index == parsedObjs.len - 1 then
         parsedObjs.pop
       else
@@ -236,10 +272,9 @@ PotDB.updateOne = function(query, updates)
   for file in self._getDbFiles
     if file.get_content.trim == "" then continue
     parsedObjs = self._parseFile(file)
-    if queryKey != self.index then parsedObjs = parsedObjs.sort(queryKey)
-    index = self._binarySearch(query, parsedObjs)
-    if index >= 0 then
-      if not self._checkFullQuery(parsedObjs[index], query) then continue
+    matchingIndexes = self._searchArr(query, parsedObjs)
+    if matchingIndexes.len then
+      index = matchingIndexes[0]
       updated = self._updateObj(parsedObjs[index], updates)
       lines = file.get_content.split("\n")
       lines[index] = self._stringify(updated)
