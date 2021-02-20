@@ -4,7 +4,7 @@ PotDB.comp = get_shell.host_computer
 
 // Public properties editable by user
 PotDB.ROOT_DIR = "/etc/PotDB"
-PotDB.MAX_FILE_CHARS = 50000 // Set safely under file limit
+PotDB.MAX_FILE_CHARS = 70000 // Set safely under file limit
 
 // Private methods ------------------------------------
 PotDB._cloneObj = function(obj)
@@ -142,10 +142,9 @@ PotDB._getDbFiles = function()
 end function
 
 // Public methods ------------------------------------
-PotDB.init = function(dbName, index)
+PotDB.init = function(dbName, index = null, stringify = null, parse = null)
   if not dbName then exit("You must provide a database name to <b>init()")
-  if index then self.index = index
-
+  
   // Create self.ROOT_DIR
   self.comp.create_folder(parent_path(self.ROOT_DIR), self.ROOT_DIR.split("/")[-1])
   rootDir = self.comp.File(self.ROOT_DIR)
@@ -155,7 +154,14 @@ PotDB.init = function(dbName, index)
   self.comp.create_folder(self.ROOT_DIR, dbName)
   dbDir = self.comp.File(self.ROOT_DIR + "/" + dbName)
   if not rootDir then exit("Could not create DB dir at " + self.ROOT_DIR + "/" + dbName)
-  self.name = dbName
+  
+  db = new PotDB
+  db.name = dbName
+  if index then db.index = index
+  if stringify then db._stringify = @stringify
+  if parse then db._parse = @parse
+
+  return db
 end function
 
 PotDB.insertOne = function(obj)
@@ -288,23 +294,20 @@ end function
 
 
 // Usage ------------------------------------
-
 // // First set up the db
-// db = new PotDB
-// db.MAX_FILE_CHARS = 40 // To demonstrate scaling
 
-// db._stringify = function(obj)
+// dbStringify = function(obj)
 //   return obj.ip + ":" + obj.isPlayer + ":" + obj.lans.join(",")
 // end function
 
-// db._parse = function(str)
+// dbParse = function(str)
 //   split = str.split(":")
 //   lans = split[2].split(",")
 //   if lans[0] == "" then lans = [] // Fix empty array being parsed as [""]
 //   return { "ip": split[0], "isPlayer": split[1].to_int, "lans": lans }
 // end function
 
-// db.init("ips", "ip")
+// db = PotDB.init("ips", "ip", @stringify, @parse)
 
 // // Then use the db
 // print(db.insertOne({ "ip": "867.53.0.9", "isPlayer": 0, "lans": [] }))
