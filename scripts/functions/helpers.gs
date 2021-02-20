@@ -260,3 +260,8 @@ General.scanMetaLib = function(metaLib)
   end for
   return vulns
 end function
+
+General.ternary = function(condition, trueValue, falseValue)
+  if condition then return trueValue
+  return falseValue
+end function
