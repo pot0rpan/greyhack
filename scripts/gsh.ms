@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "2.0.2"
+_GSH_VERSION_ = "2.1.0"
 
 SERVER_IP = "215.29.222.227"
 SERVER_USER = "root"
@@ -19,7 +19,7 @@ CONFIG.INPUT_PROMPT = "<color=white><b>%USER%@gsh</b> [%CURRENT_PATH%] ></color>
 CONFIG.HOME_DIR_TILDE = true
 CONFIG.MAN_CLEAR_SCREEN = true
 CONFIG.AND_OPERATOR = "&&"
-CONFIG.PIPE_OPERATOR = ";"
+CONFIG.PIPE_OPERATOR = "!"
 
 // Customizable via .gshrc *without* GSH_ prepended
 ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"], "HISTFILE": DATA_PATH + "/.gsh_history" }
@@ -91,6 +91,7 @@ MAN.base64 = { "u": "base64 [-d] <string>", "d": "encode and decode strings", "e
 MAN.which = { "u": "which <command>", "d": "locate a command", "e": "which ls" }
 MAN["null"] = { "u": "<stdin> | null", "d": "discard standard output", "e": "nmap 1.1.1.1 | tee nmap.txt | null" }
 MAN.update = { "d": "check for and download Gsh updates" }
+MAN.changelog = { "d": "show latest changes to Gsh" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
 // These get replaced for user scripts only
@@ -1793,10 +1794,11 @@ command["update"] = function(_)
     return hash
   end function
   
+  print("Connecting to server")
   password = SERVER_PASS_BASE + hmac(current_date + SERVER_HMAC_SECRET)
   server = HOST_SHELL.connect_service(SERVER_IP, 22, SERVER_USER, password)
-  if not server then return "update: could not connect to Gsh server"
-  print("Connected to server")
+  if not server then return "update: could not connect to Gsh server, please try again"
+  print("Connected")
 
   version = server.host_computer.File("/root/version")
   if not version then return "update: could not get latest version"
@@ -1806,7 +1808,7 @@ command["update"] = function(_)
     print("Update available, preparing to download version " + version)
 
     // Check server Gsh binary validity
-    print("Verifying validity of Gsh binary on server...")
+    print("Verifying validity of Gsh binary on server")
     server.launch("/root/gsh", "validate_self")
     checkFile = server.host_computer.File("/root/.ck")
     hmac = md5(current_date + SERVER_PASS_BASE)
@@ -1816,13 +1818,24 @@ command["update"] = function(_)
     checkFile.set_content("")
 
     // Download valid updated binary
-    print("Verification complete, downloading...\n") // newline or scp overwrites
-    res = server.scp("/root/gsh", program_path.split("/")[:-1].join("/"), HOST_SHELL)
+    print("Verification complete, downloading\n") // newline or scp overwrites
+    wait(0.2) // Wait or scp prints before above line
+    res = server.scp("/root/gsh", parent_path(program_path), HOST_SHELL)
     if res != 1 then return "update: could not download update"
-    return "Update complete, restart Gsh"
+    return "Update complete\nRestart Gsh, then use the <b>changelog</b> command to view details"
   end if
   
   return "Gsh already up to date"
+end function
+
+command["changelog"] = function(_)
+  lines = []
+  lines.push("v2.1.0")
+  lines.push("<b></b> + Added <b>changelog</b> command")
+  lines.push("<b></b> + Changed default pipe operator to <b>!</b>")
+  lines.push("<b></b> + Fixed bug with monthly cron jobs")
+  lines.push("<b></b> + Clarified output in a few commands")
+  return lines.join("\n")
 end function
 
 command["man"] = function(args)
@@ -1839,7 +1852,7 @@ command["man"] = function(args)
     lines.push("<b></b>  Example: <b>echo ""gsh"" " + CONFIG.PIPE_OPERATOR + " md5 " + CONFIG.PIPE_OPERATOR + " tee /etc/passwd")
     
     // And
-    lines.push("\n+ The <b>and</b> operator <b>" + CONFIG.AND_OPERATOR + "</b> runs commands separately, one after the other.")
+    lines.push("\n+ The <b>and</b> operator <b>" + CONFIG.AND_OPERATOR + "</b> runs commands separately, one after the other, only if the previous was successful.")
     lines.push("<b></b>  Example: <b>mkdir new " + CONFIG.AND_OPERATOR + " cd new")
 
     lines.push("\nThe <b>pipe</b> and <b>and</b> characters can both be customized in <b>.gshrc")
@@ -1990,6 +2003,7 @@ init = function()
     lines.push("# @monthly echo ""This runs at midnight the first day of each month""")
     lines.push("# @yearly echo ""This runs at midnight the first day of each year""")
     cronFile.set_content(lines.join("\n"))
+    print("Created cron file at <b>" + DATA_PATH + "/crontab")
 
     // Create example man page
     comp.touch(DATA_PATH + "/man", "_example")
