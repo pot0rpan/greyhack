@@ -127,7 +127,7 @@ end function
 
 PotDB._writeFile = function(file, lines)
   strings = lines
-  if lines.len < 1 then return file.set_content("")
+  if not lines then return file.set_content("")
   if typeof(lines[0]) != "string" then
     strings = []
     for obj in lines
@@ -180,7 +180,7 @@ PotDB.insertOne = function(obj)
   if not dbDir then exit("Could not find db directory")
 
   dbFiles = dbDir.get_files
-  if not dbFiles.len then
+  if not dbFiles then
     self.comp.touch(dbDir.path, "0.pdb")
     dbFiles.push(self.comp.File(dbDir.path + "/0.pdb"))
   end if
@@ -223,14 +223,14 @@ PotDB.findOne = function(query)
   for file in self._getDbFiles
     parsedObjs = self._parseFile(file)
     matchingIndexes = self._searchArr(query, parsedObjs)
-    if matchingIndexes.len then return parsedObjs[matchingIndexes[0]]
+    if matchingIndexes then return parsedObjs[matchingIndexes[0]]
   end for
   return null
 end function
 
 PotDB.findMany = function(query)
   queryKey = null
-  if query.indexes.len then queryKey = query.indexes[0]
+  if query.indexes then queryKey = query.indexes[0]
   found = []
 
   for file in self._getDbFiles
@@ -257,7 +257,7 @@ PotDB.deleteOne = function(query)
     parsedObjs = self._parseFile(file)
     matchingIndexes = self._searchArr(query, parsedObjs)
 
-    if matchingIndexes.len then
+    if matchingIndexes then
       index = matchingIndexes[0]
       if index == parsedObjs.len - 1 then
         parsedObjs.pop
@@ -272,14 +272,42 @@ PotDB.deleteOne = function(query)
   return false
 end function
 
+PotDB.deleteMany = function(query)
+  queryKey = query.indexes[0]
+  count = 0
+
+  for file in self._getDbFiles
+    parsedObjs = self._parseFile(file)
+    matchingIndexes = self._searchArr(query, parsedObjs)
+
+    if matchingIndexes then
+      // Remove all matches, start at the end or indexes shift
+      i = matchingIndexes.len - 1
+      while i >= 0
+        index = matchingIndexes[i]
+        if index == parsedObjs.len - 1 then
+          parsedObjs.pop
+        else
+          parsedObjs = parsedObjs[:index] + parsedObjs[index + 1:]
+        end if
+        i = i - 1
+        count = count + 1
+      end while
+
+      self._writeFile(file, parsedObjs)
+    end if
+  end for
+
+  return { "success": count > 0, "count": count }
+end function
+
 PotDB.updateOne = function(query, updates)
   queryKey = query.indexes[0]
 
   for file in self._getDbFiles
-    if file.get_content.trim == "" then continue
     parsedObjs = self._parseFile(file)
     matchingIndexes = self._searchArr(query, parsedObjs)
-    if matchingIndexes.len then
+    if matchingIndexes then
       index = matchingIndexes[0]
       updated = self._updateObj(parsedObjs[index], updates)
       lines = file.get_content.split("\n")
@@ -291,6 +319,28 @@ PotDB.updateOne = function(query, updates)
 
   return null
 end function
+
+PotDb.updateMany = function(query, updates)
+  queryKey = query.indexes[0]
+  count = 0
+
+  for file in self._getDbFiles
+    parsedObjs = self._parseFile(file)
+    matchingIndexes = self._searchArr(query, parsedObjs)
+    if matchingIndexes then
+      lines = file.get_content.split("\n")
+      for index in matchingIndexes
+        updated = self._updateObj(parsedObjs[index], updates)
+        lines[index] = self._stringify(updated)
+        count = count + 1
+      end for
+      self._writeFile(file, lines)
+    end if
+  end for
+
+  return { "success": count > 0, "count": count }
+end function
+
 
 
 // Usage ------------------------------------
