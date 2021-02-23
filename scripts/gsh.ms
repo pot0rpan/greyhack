@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "2.1.0"
+_GSH_VERSION_ = "2.1.1"
 
 SERVER_IP = "215.29.222.227"
 SERVER_USER = "root"
@@ -1822,7 +1822,7 @@ command["update"] = function(_)
     wait(0.2) // Wait or scp prints before above line
     res = server.scp("/root/gsh", parent_path(program_path), HOST_SHELL)
     if res != 1 then return "update: could not download update"
-    return "Update complete\nRestart Gsh, then use the <b>changelog</b> command to view details"
+    exit("Update complete\nRestart Gsh, then use the <b>changelog</b> command to view details")
   end if
   
   return "Gsh already up to date"
@@ -1830,7 +1830,9 @@ end function
 
 command["changelog"] = function(_)
   lines = []
-  lines.push("v2.1.0")
+  lines.push("v2.1.1")
+  lines.push("<b></b> + Exit Gsh after successful update")
+  lines.push("\nv2.1.0")
   lines.push("<b></b> + Added <b>changelog</b> command")
   lines.push("<b></b> + Changed default pipe operator to <b>!</b>")
   lines.push("<b></b> + Fixed bug with monthly cron jobs")
