@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "2.1.1"
+_GSH_VERSION_ = "2.1.2"
 
 SERVER_IP = "215.29.222.227"
 SERVER_USER = "root"
@@ -1830,19 +1830,23 @@ end function
 
 command["changelog"] = function(_)
   lines = []
-  lines.push("v2.1.1")
-  lines.push("<b></b> + Exit Gsh after successful update")
+  lines.push("v2.1.2")
+  lines.push("<b></b> • Updated manual to explain external binary usage")
+  
+  lines.push("\nv2.1.1")
+  lines.push("<b></b> • Exit Gsh after successful update")
+  
   lines.push("\nv2.1.0")
-  lines.push("<b></b> + Added <b>changelog</b> command")
-  lines.push("<b></b> + Changed default pipe operator to <b>!</b>")
-  lines.push("<b></b> + Fixed bug with monthly cron jobs")
-  lines.push("<b></b> + Clarified output in a few commands")
+  lines.push("<b></b> • Added <b>changelog</b> command")
+  lines.push("<b></b> • Changed default pipe operator to <b>!</b>")
+  lines.push("<b></b> • Fixed bug with monthly cron jobs")
+  lines.push("<b></b> • Clarified output in a few commands")
   return lines.join("\n")
 end function
 
 command["man"] = function(args)
-  if CONFIG.MAN_CLEAR_SCREEN then clear_screen
   if not args.len then
+    if CONFIG.MAN_CLEAR_SCREEN then clear_screen
     lines = ["<align=center><b>GSH MANUAL v" + _GSH_VERSION_]
     lines.push("Gsh works just like the normal Grey Hack terminal.")
     lines.push("All script based commands are implemented with the same or similar usage.")
@@ -1882,6 +1886,11 @@ command["man"] = function(args)
     lines.push("These will be available as new commands, or will override built-in Gsh commands with the same name")
     lines.push("Check out <b>" + DATA_PATH + "/README.txt</b> for more information")
     
+    // Running commands
+    lines.push("\nTo run all other binaries on your machine, prepend with <b>./</b> like <b>./nmap</b>")
+    lines.push("This will search your current directory and your PATH for executable files with that name")
+    lines.push("External binary output is not retrievable, so output will not be piped to other commands")
+    
     lines.push("\nIf you would like to create or edit built-in manual pages, create a file in <b>" + DATA_PATH + "/man</b>")
     lines.push("\nTo view usage of a specific command, run <b>man [command]")
     lines.push("To list all available commands, run <b>man -l")
@@ -1889,6 +1898,7 @@ command["man"] = function(args)
   end if
 
   if args[0] == "-l" then
+    if CONFIG.MAN_CLEAR_SCREEN then clear_screen
     lines = []
     // Print 4 columns
     comms = MAN.indexes + USER_COMMANDS
@@ -1912,6 +1922,7 @@ command["man"] = function(args)
   comm = args[0]
   if not MAN.hasIndex(comm) then return "No manual entry for " + comm
 
+  if CONFIG.MAN_CLEAR_SCREEN then clear_screen
   man = MAN[comm]
   lines = ["<align=center><b><u>" + comm.upper +"</u> MANUAL"]
   lines.push("<b>NAME")
@@ -1982,6 +1993,7 @@ init = function()
   lines.push("Create any user scripts you want inside the /scripts folder")
   lines.push("If a .src file is found with no matching binary, it will be built into a binary usable by Gsh")
   lines.push("Then you can use the command anywhere in Gsh, and can even override default commands")
+  lines.push("Once Gsh has built the command into a binary, you may delete the .src file")
   lines.push("\n* User script files must contain a main function with the same name as the file")
   lines.push("  Example: If the file is `hack.src` then it must contain a function named `hack`")
   lines.push("\n* All arguments (and stdin) will be passed into globals.params like any normal program")
