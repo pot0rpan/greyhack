@@ -93,7 +93,7 @@ Array.flatten = function(array)
   return flat
 end function
 
-// unique([1, 2, 3, 2]) => [1, 2]
+// unique([1, 2, 3, 2]) => [1, 2, 3]
 Array.unique = function(array)
   unique = {}
   for el in array
@@ -155,6 +155,22 @@ Math.clamp = function(num, min, max)
   if num < min then return min
   if num > max then return max
   return num
+end function
+
+Math.avg = function(numArr)
+  if not numArr then return 0
+  total = 0
+  for num in numArr
+    total = total + num
+  end for
+  return total / numArr.len
+end function
+
+Math.median = function(numArr)
+  if not numArr then return 0
+  sorted = numArr[0:]
+  sorted.sort
+  return sorted[floor(numArr.len / 2)]
 end function
 
 
@@ -240,11 +256,7 @@ General.isAParam = function(param, insensitive = false)
 end function
 
 General.createHr = function(len = 24, char = "=")
-  hr = ""
-  for i in range(1, len)
-    hr = hr + char
-  end for
-  return hr
+  return char * len
 end function
 
 General.scanMetaLib = function(metaLib)

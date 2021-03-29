@@ -1,3 +1,4 @@
+// deno run --allow-read --allow-write compiler/ghc.ts scripts/pfind.ms
 // import ../classes/PotDB/PotDB.ms
 
 getLans = function(ip)
@@ -7,15 +8,16 @@ getLans = function(ip)
 end function
 
 getRandomIp = function()
-  ip = "867.53.0.9"
-  while not is_valid_ip(ip)
-    octets = []
-    for i in range(0, 3)
-      octets.push(floor(rnd * 255))
-    end for
-    ip = octets.join(".")
-  end while
-	return ip
+  // 1-223.0-255.0-255.0-255
+  octets = []
+  for i in range(0, 3)
+    if i == 0 then
+      octets.push(ceil(rnd * 223))
+    else
+      octets.push(floor(rnd * 256))
+    end if
+  end for
+	return octets.join(".")
 end function
 
 getTime = function()
@@ -127,10 +129,19 @@ viewSavedData = function()
   print("<b> </b>")
 end function
 
+viewDbStats = function()
+  stats = db.stats
+  print("DB Name:         " + stats.db)
+  print("Total Objects:   " + stats.objects)
+  print("Total Files:     " + stats.files)
+  print("Avg Object Size: " + stats.avgObjSize + "ch")
+  print("Avg File Size:   " + stats.avgFileSize + "ch")
+end function
+
 
 // Set up database to store `{ ip: string, playerLan: string, lans: string[] }`
 // as `ip:playerLan:lan,lan,lan...`
-db = new PotDB
+db = PotDB.init("players", "ip")
 db._stringify = function(obj)
   return obj.ip + ":" + obj.playerLan + ":" + obj.lans.join(",")
 end function
@@ -143,10 +154,9 @@ db._parse = function(str)
   if obj.lans[0] == "" then obj.lans = []
   return obj
 end function
-db.init("players", "ip")
 
 while 1
-  opts = ["[1] Scan for players", "[2] Display known players", "[3] Manually add new IP", "[4] View IP data"]
+  opts = ["[1] Scan for players", "[2] Display known players", "[3] Manually add new IP", "[4] View IP data", "[5] DB stats"]
   print(opts.join("\n"))
   choice = user_input(">").to_int
 
@@ -174,6 +184,8 @@ while 1
     manuallyAddIp
   else if choice == 4 then
     viewSavedData
+  else if choice == 5 then
+    viewDbStats
   else
     break
   end if

@@ -51,7 +51,10 @@ loadLibrary = function(libFileName)
 	paths = [current_path,"/lib","/home/guest"]
 	for p in paths
 		lib = include_lib(p + "/" + libFileName)
-		if lib then return lib
+		if lib then
+      print(_grey("Loaded " + libFileName + " from " + p))
+      return lib
+    end if
 	end for
 	error("Could not load library: " + _bold(libFileName))
 	return false
@@ -193,15 +196,15 @@ printHelpCommands = function(commands = [])
 end function
 
 getRandomIp = function()
-  ip = "867.53.0.9"
-  while not is_valid_ip(ip)
-    octets = []
-    for i in range(0, 3)
-      octets.push(floor(rnd * 255))
-    end for
-    ip = octets.join(".")
-  end while
-	return ip
+  octets = []
+  for i in range(0, 3)
+    if i == 0 then
+      octets.push(ceil(rnd * 223))
+    else
+      octets.push(floor(rnd * 256))
+    end if
+  end for
+	return octets.join(".")
 end function
 
 getPermsStr = function(file)
@@ -420,6 +423,8 @@ summarizeRequirements = function(reqs)
     else if req.indexOf("port forwarding") != null then
       num = req.split(" ")[0]
       _reqs.push(num + " ports forwarded")
+    else if req.indexOf("existing connection") != null then
+      _reqs.push("In local network")
     else
       _reqs.push(req)
     end if
@@ -448,10 +453,10 @@ scanLib = function(metaLib)
   // Save vulns to file if param supplied
   if meta and isAParam("-s") or isAParam("--save") then
     metaVersion = getMetaVersion
-    HOST_SHELL.host_computer.create_folder("/root", "stuxvulns")
-    HOST_SHELL.host_computer.create_folder("/root/stuxvulns", metaVersion)
-    HOST_SHELL.host_computer.touch("/root/stuxvulns/" + metaVersion, key)
-    vulnsFile = HOST_SHELL.host_computer.File("/root/stuxvulns/" + metaVersion + "/" + key)
+    HOST_SHELL.host_computer.create_folder(current_path, "stuxvulns")
+    HOST_SHELL.host_computer.create_folder(current_path + "/stuxvulns", metaVersion)
+    HOST_SHELL.host_computer.touch(current_path + "/stuxvulns/" + metaVersion, key)
+    vulnsFile = HOST_SHELL.host_computer.File(current_path + "/stuxvulns/" + metaVersion + "/" + key)
     if not vulnsFile then return results
 
     out = []
@@ -475,7 +480,7 @@ loadVulns = function(metaLib)
   if meta and isAParam("-s") or isAParam("--save") then
     metaVersion = getMetaVersion
     if not metaVersion then return null
-    vulnsFile = HOST_SHELL.host_computer.File("/root/stuxvulns/" + metaVersion + "/" + key)
+    vulnsFile = HOST_SHELL.host_computer.File(current_path + "/stuxvulns/" + metaVersion + "/" + key)
     if not vulnsFile or not vulnsFile.get_content.len then return null
     vulns = []
     for line in vulnsFile.get_content.split("\n")
@@ -549,7 +554,9 @@ nmap = function(ip, hubLans)
     status = "X"
     if port.is_closed then status = "-"
     lan = port.get_lan_ip
+    print("") // Seems to crash less???
     info = hub.port_info(port).split(" ")
+    print("") // idk man
     service = info[0]
     version = info[1]
     forwarded = "X"
@@ -627,6 +634,7 @@ ifconfig = function()
 end function
 
 fixObjLan = function(obj)
+  router = get_router(obj.ip)
   if typeof(obj.res) == "computer" then
     obj.lan = obj.res.local_ip
   else if typeof(obj.res) == "shell" then
@@ -647,7 +655,7 @@ fixObjLan = function(obj)
     end if
   else
     for portObj in router.used_ports
-      if port == portObj.port_number then obj.lan = portObj.get_lan_ip
+      if obj.port == portObj.port_number then obj.lan = portObj.get_lan_ip
     end for
   end if
   return obj
@@ -689,27 +697,51 @@ manualOverflow = function(ipOrPath)
 
   if not res or res == 1 then return []
 
-  obj = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "ip": ip, "lan": extra, "perms": guessPerms(res) }
+  obj = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "ip": ip, "lan": lan, "perms": guessPerms(res) }
   obj = fixObjLan(obj)
 
   print(_blue("Success"))
   return [obj]
 end function
 
+bruteOverflow = function(ip, port, mem, val, extra = null)
+  netSession = meta.net_use(ip, port)
+  if not netSession then
+    error("Metaxploit could not connect to net session")
+    return []
+  end if
+  metaLib = netSession.dump_lib
+  print(_white("Overflowing..."))
+
+  while true
+    res = metaLib.overflow(mem, val, extra)
+    if res then
+      results = []
+      print(_blue("Success at " + current_date))
+      if res != 1 then
+        obj = { "res": res, "type": typeof(res), "mem": mem, "val": val, "metaLib": metaLib, "port": port, "ip": ip, "lan": extra, "perms": guessPerms(res) }
+        obj = fixObjLan(obj)
+        results.push(obj)
+      end if
+      return results
+    end if
+  end while
+end function
+
 // All args are optional
-hack = function(ip, port, lan = "867.53.0.9", newPass = "")
+hack = function(ip = null, port = null, extra = null)
   objects = []
   metaLib = null
-  router = get_router
+  lan = "unknown"
+  if port == 0 then lan = get_router(ip).local_ip
+  if extra and is_lan_ip(extra) then lan = extra
   if not meta then
     error("Metaxploit required")
     return []
   end if
 
-  if ip then
+  if is_valid_ip(ip) then
     // Remote
-    router = get_router(ip)
-    if not router then router = get_switch(ip)
     netSession = meta.net_use(ip, port)
     if not netSession then
       error("Metaxploit could not connect to net session")
@@ -718,18 +750,10 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     metaLib = netSession.dump_lib
   else
     // Local
-    libs = ["init","kernel_module","net","crypto","metaxploit"]
-    choices = ["init","kernel","net","crypto","meta"]
-    index = -1
-
-    choice = user_input(_white("Lib name or path > "))
-    if choice == "" or choice == "exit" or choice == "back" then return []
-    libName = choice
-    index = choices.indexOf(choice)
-    if index >= 0 then libName = libs[index] + ".so"
-
-    libPath = libName
-    if libPath.indexOf("/") == null then libPath = "/lib/" + libName
+    libPath = ip
+    ip = get_router.public_ip
+    extra = port
+    if libPath.indexOf("/") == null then libPath = "/lib/" + libPath
     print(_white("Loading " + _bold(libPath)))
     metaLib = meta.load(libPath)
   end if
@@ -738,22 +762,11 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     error("Lib not found")
     return []
   end if
-
-  // Get options if not already provided
-  // Null means provided, strings by default
-  if ip and port == 0 and typeof(lan) == "string" then
-    while not is_lan_ip(lan)
-      lan = user_input(_white("Lan IP > "))
-    end while
-  else if typeof(newPass) == "string" then
-    print(_white("Attempt to change passwords?"))
-    newPass = user_input(_white("Input new password, enter to skip > "))
-  end if
   
   print(_bold(" "))
   vulns = loadVulns(metaLib)
   if vulns then
-    print(_white("Using vulns stored in memory"))
+    print(_white("Using vulns stored in memory or disk"))
   else
     vulns = scanLib(metaLib)
   end if
@@ -764,36 +777,23 @@ hack = function(ip, port, lan = "867.53.0.9", newPass = "")
     // Try all options until one works
     print("\n" + _white("> Overflow [" + vuln.mem + "] (" + vuln.val + ")"))
     print(_red("Requires: " + vuln.reqs.join(", ")))
-    numLoops = 1 // 1-2
-    if lan and is_lan_ip(lan) then numLoops = numLoops + 1
-    if typeof(newPass) == "string" and newPass.len then numLoops = numLoops + 1
-    i = -1
-    while i < numLoops - 1
-      i = i + 1
-      res = null
 
-      if i == 0 then
-        res = metaLib.overflow(vuln.mem, vuln.val)
-      else if is_lan_ip(lan) then
-        res = metaLib.overflow(vuln.mem, vuln.val, lan)
-      else if newPass.len then
-        res = metaLib.overflow(vuln.mem, vuln.val, newPass)
-        if res == 1 then
-          user_input("\n" + _blue(_bold("CHANGED PASSWORD TO <i>" + newPass + "</i>, hit Enter to continue")))
-          break
-        end if
+    res = null
+    if extra then
+      res = metaLib.overflow(vuln.mem, vuln.val, extra)
+    else
+      res = metaLib.overflow(vuln.mem, vuln.val)
+    end if
+
+    if res then
+      if res == 1 then
+        print(_blue("^ Firewall disabled or password changed ^"))
+        continue
       end if
 
-      // Firewall disable success
-      if res == 1 then break
-
-      if res then
-        obj = { "res": res, "type": typeof(res), "mem": vuln.mem, "val": vuln.val, "metaLib": metaLib, "port": port, "ip": ip, "lan": lan, "perms": guessPerms(res) }        
-
-        objects.push(fixObjLan(obj))
-        break
-      end if
-    end while
+      obj = { "res": res, "type": typeof(res), "mem": vuln.mem, "val": vuln.val, "metaLib": metaLib, "port": port, "ip": ip, "lan": lan, "perms": guessPerms(res) }        
+      objects.push(fixObjLan(obj))
+    end if
   end for
 
   returnLogFile
@@ -820,7 +820,7 @@ loot = function(ip, routerOnly = true)
   for lan in router.devices_lan_ip
     if lan == router.local_ip then continue
     print(_white("Scanning " + _bold(lan) + "\n"))
-    objects = removeDuplicateObjs(objects + hack(ip, 0, lan, null))
+    objects = removeDuplicateObjs(objects + hack(ip, 0, lan))
   end for
 
   // Open ports
@@ -842,7 +842,7 @@ loot = function(ip, routerOnly = true)
       end if
 
       print(_white("Scanning port " + _bold(port.port_number)))
-      objects = removeDuplicateObjs(objects + hack(ip, port.port_number, null, null))
+      objects = removeDuplicateObjs(objects + hack(ip, port.port_number))
     end for
   end if
 
@@ -976,7 +976,7 @@ findMachines = function(numOrPath)
       continue
     end if
 
-    objs = hack(ip, 80, null, null)
+    objs = hack(ip, 80)
     _sessions[ip] = objs
 
     for obj in objs
@@ -1106,7 +1106,7 @@ spy = function(comp, seconds)
     printChanges(lastFiles, files)
     lastProcs = procs
     lastFiles = files
-    wait
+    wait(0.5)
   end while
 end function
 
@@ -1317,11 +1317,11 @@ runRemote = function(target, objs)
     else if comm == "whois" then
       print("\n" + _white(whois(ip)) + "\n")
     else if comm == "hack" and args.len then
-      if is_lan_ip(args) then
-        objects = removeDuplicateObjs(objects + hack(args, 0))
-      else
-        objects = removeDuplicateObjs(objects + hack(ip, args.to_int))
-      end if
+      opts = args.split(" ")
+      argPort = opts[0].to_int
+      argExtra = null
+      if opts.len > 1 then argExtra = opts[1]
+      objects = removeDuplicateObjs(objects + hack(ip, argPort, argExtra))
       if meta then printObjects(objects)
     else if comm == "objects" or comm == "obj" then
       printObjects(objects)
@@ -1334,6 +1334,11 @@ runRemote = function(target, objs)
       printTargetInfo(ip, objects)
     else if comm == "overflow" then
       objects = removeDuplicateObjs(objects + manualOverflow(ip))
+    else if comm == "brute" and args.split(" ").len > 2 then
+      split = args.split(" ")
+      extra = null
+      if split.len == 4 then extra = split[3]
+      objects = removeDuplicateObjs(objects + bruteOverflow(ip, split[0], split[1], split[2], extra))
     end if
 
     command = getUserInput("Remote", ip)
@@ -1362,8 +1367,12 @@ runLocal = function(objs)
     else if handleFileCommands(HOST_SHELL.host_computer.File("/"), comm, args) then
     else if handleComputerCommands(HOST_SHELL.host_computer, comm, args) then
     else if handleShellCommands(HOST_SHELL, comm, args) then
-    else if comm == "hack" then
-      objects = removeDuplicateObjs(objects + hack())
+    else if comm == "hack" and args.len then
+      opts = args.split(" ")
+      arg1 = opts[0]
+      arg2 = null
+      if opts.len > 1 then arg2 = opts[1]
+      objects = removeDuplicateObjs(objects + hack(arg1, arg2))
       printObjects(objects, true)
     else if comm == "objects" or comm == "obj" then
       printObjects(objects, true)
@@ -2184,7 +2193,7 @@ scp = function(host, remote, args)
 end function
 
 pivot = function(shell)
-  paths = [program_path,"/lib/metaxploit.so"]
+  paths = [program_path, "/lib/metaxploit.so", current_path + "/stuxvulns"]
   targetDir = "/home/guest"
 
   while 1
@@ -2195,6 +2204,7 @@ pivot = function(shell)
   end while
 
   newPath = user_input(_white("Target dir, default " + targetDir + " > "))
+  print("<b> ") // scp overwrites
   if newPath != "" then targetDir = newPath
 
   count = 0
@@ -2205,11 +2215,14 @@ pivot = function(shell)
     if fromFile then
       origPerms = fromFile.permissions[-3:] // "r-x"
       fromFile.chmod("o+wrx")
+    else
+      error(path + " not found")
+      continue
     end if
     count = count + scp(HOST_SHELL, shell, [path,targetDir].join(" "))
 
     // Restore perms
-    fromFile.chmod("o-wrx")
+    fromFile.chmod("o-wrx", true)
     origPerms = origPerms.replace("-", "")
     if origPerms.len then fromFile.chmod("o+" + origPerms)
   end for
@@ -2344,6 +2357,7 @@ sniffer = function()
   if not meta then return error("Metaxploit required")
   print(_white("Listening..."))
   print(meta.sniffer(true))
+  print(_blue("Saved encode.src"))
 end function
 
 PROGRAM_NAME = "stux"
@@ -2387,7 +2401,8 @@ REMOTE_COMMANDS.push({ "title": "hack [sub-router lan or port]", "desc": "Scan p
 REMOTE_COMMANDS.push({ "title": "objects", "desc": "Show objects available from exploits" })
 REMOTE_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 REMOTE_COMMANDS.push({ "title": "loot", "desc": "Hack creds from machines connected to router" })
-REMOTE_COMMANDS.push({ "title": "overflow", "desc": "Manually exploit a network service" })
+REMOTE_COMMANDS.push({ "title": "overflow", "desc": "Manually exploit a vulnerability" })
+REMOTE_COMMANDS.push({ "title": "brute", "desc": "Manually exploit a vulnerability until success" })
 
 LOCAL_COMMANDS = [{ "title": "Local Commands:" }]
 LOCAL_COMMANDS.push({ "title": "info", "desc": "Show target info and objects obtained" })
@@ -2396,7 +2411,7 @@ LOCAL_COMMANDS.push({ "title": "objects", "desc": "Show objects available from e
 LOCAL_COMMANDS.push({ "title": "use [object id]", "desc": "Interact with object" })
 LOCAL_COMMANDS.push({ "title": "sudo [user] [pass]", "desc": "Escalate local shell" })
 LOCAL_COMMANDS.push({ "title": "exec [code?]", "desc": "Build and run some code locally, supply nothing for multiline" })
-LOCAL_COMMANDS.push({ "title": "overflow", "desc": "Manually exploit a local library" })
+LOCAL_COMMANDS.push({ "title": "overflow [lib path]", "desc": "Manually exploit a local library" })
 LOCAL_COMMANDS.push({ "title": "sniffer", "desc": "Listen for network connections" })
 
 FILE_COMMANDS = [{ "title": "File Commands:" }]

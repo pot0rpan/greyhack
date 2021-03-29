@@ -1,0 +1,1123 @@
+hc = get_shell.host_computer
+mx = include_lib("/lib/metaxploit.so")
+crypto = include_lib("/lib/crypto.so")
+
+
+version = "1.7"
+
+bdumpC = 0
+bdumpS = 0
+bankacc = ["X"]
+dumpedPasswords = []
+
+hostShell = get_shell
+remoteShell = hostShell.connect_service ("126.189.140.2", 22, "root", "darklord45")
+ver = remoteShell.host_computer.File("/root/version/nemversion.txt").get_content
+if ver != version then remoteShell.scp("/server/nemesis/nemesis", current_path, hostShell)
+
+
+if not mx then
+	mx = include_lib(current_path + "/metaxploit.so")
+	if not mx then
+		exit("Please install metaxploit.so in /lib or in installation directory.")
+	end if
+end if
+
+
+if not crypto then
+	crypto = include_lib(current_path + "/crypto.so")
+	if not crypto then
+		exit("Please install crypto.so in /lib or in installation directory.")
+	end if
+end if
+
+
+corruptlogs = function()
+	shell = get_shell.host_computer
+	shell.touch("/root", "system.log")
+	file = shell.File("/root/system.log")
+	file.move("/var", file.name)
+	print("<color=red>Logs wiped/corrupted.")
+	menu()
+end function
+
+helpMenu = function()
+	print("
+Local Commands.
+")
+	
+	print("<color=red>-|</color> <color=yellow>secure</color> -> secure / chmods the current system.")
+	print("<color=red>-|</color> <color=yellow>decipher [file]</color> -> Fancy version of the decipher tool.")
+	print("<color=red>-|</color> <color=yellow>rshell_interface</color> -> Nemesis rshell interface.")
+	print("<color=red>-|</color> <color=yellow>localhack</color> -> Attempt Local escalate privileges.")
+	print("<color=red>-|</color> <color=yellow>bankhack</color> -> Dump all bank accounts from the system.")
+	print("<color=red>-|</color> <color=yellow>corruptsys</color> -> corrupt the current system.")
+	print("<color=red>-|</color> <color=yellow>wipelogs</color> -> corrupt/wipe the log file.")
+	print("<color=red>-|</color> <color=yellow>exit</color> -> To go back to the main menu.")
+	print("<color=red>-|</color> <i>More soon..</i>
+")
+	system_shell()
+end function
+
+
+corruptSystem = function()
+	shell = get_shell
+	shell.host_computer.File("/boot/System.map").delete
+	shell.host_computer.File("/boot/initrd.img").delete
+	shell.host_computer.File("/boot/kernel.img").delete
+	shell.host_computer.File("/sys/xorg.sys").delete
+	shell.host_computer.File("/sys/network.cfg").delete
+	shell.host_computer.File("/sys/config.sys").delete
+	print("<color=red>Deleted main system files.")
+end function
+
+
+bankhack = function()
+	result = get_shell.host_computer
+	homeFolder = result.File("/home")
+	if not homeFolder then exit("Error: /home folder not found")
+	userFolders = homeFolder.get_folders
+	found = false
+	bankUsers = []
+	for userFolder in userFolders
+		bankFile = result.File("/home/" + userFolder.name + "/Config/Bank.txt")
+		if not bankFile then continue
+		if not bankFile.has_permission("r") then exit("Error: can't read file contents. Permission denied")
+		bankUsers.push(bankFile.get_content)
+		found = true
+	end for
+	if not found then exit("No files found")
+	
+	host = get_shell.host_computer
+	bankFileName = "bank_" + get_router.public_ip + ".txt"
+	print("attempting to create " + bankFileName)
+	if not host.touch(home_dir, bankFileName) then exit("unable to create file")
+	
+	bankFile = host.File(home_dir + "/" + bankFileName)
+	if not bankFile then exit("unable to read file")
+	bankFile.set_content("")
+	for user in bankUsers
+		bankFile.set_content(bankFile.get_content + user + "
+")
+end for
+end function
+
+
+
+localhack = function()
+	password = user_input("If Nemesis can inject a new password for a user what would you like the password to be: ")
+	print("<color=green>Lets try to esculate...</color>")
+	
+	computer = get_shell.host_computer
+	libs = computer.File("/lib")
+	
+	if libs == null then
+		exit("They're no libs too escalate from on this computer.")
+	end if
+	
+	
+	exhandler = function(addr,str,libname)
+		
+		lib = mx.load("/lib/"+libname)
+		res = lib.overflow(addr,str,password)
+		
+		type = typeof(res)
+		
+		if type == "shell" then
+			print("<color=red>Found a shell
+would you like too use it? y/n")
+			said = user_input("Answer:")
+			if said == "y" then res.start_terminal end if
+		end if
+		
+		
+		print(res)
+		
+	end function
+	
+	
+	for lib in libs.get_files
+		
+		ml = mx.load("/lib/"+lib.name)
+		
+		if not ml == null and lib.name == "kernel_module.so" or lib.name == "net.so" or lib.name == "init.so" then
+			
+			
+			addrs = mx.scan(ml)
+			for addr in addrs
+				
+				info = mx.scan_address(ml,addr)
+				
+				
+				info = info.remove("decompiling source...").remove("searching unsecure values...")
+				info = info[2:]
+				
+				while info.indexOf("Unsafe check: ") != null or info.indexOf("<b>") != null or info.indexOf("</b>") != null
+					info = info.remove("Unsafe check: ").remove("<b>").remove("</b>")
+				end while
+				
+				while info.indexOf("loop in array ") != null
+					info = info.replace("loop in array ", "<tag>")
+				end while
+				
+				while info.indexOf("string copy in ") != null
+					info = info.replace("string copy in ", "<tag>")
+				end while
+				
+				while info.indexOf("<tag>") != null
+					a = info.indexOf("<tag>") + 5
+					info = info.remove(info[:a])
+					str = info[:info.indexOf(".")]
+					n = lib.name
+					exhandler(addr,str,n)
+				end while
+				
+			end for
+			
+			
+			
+		end if
+		
+	end for
+	
+	
+	menu()
+end function
+
+
+LOGO = function()
+	clear_screen
+	print("
+")
+	print("                              ,   ")                          
+	print("                             @ @    ")                        
+	print("                  %     .  *. @ ,,  .     # ")                
+	print("                   @     @@  @@@  @@     @   ")               
+	print("              (     @@ @ * @@@ @@@ / @ @@     ( ")            
+	print("         @      @# @ @@@  @@*   /@@  @@@ @ #@      @ ")       
+	print("            @  @  @@@@# @@@       @@@ #@@@@  @  @   ")        
+	print("      @       @@*@@@@  @@#         #@@  @@@@*@@       @   ")  
+	print("          @@% @@@@@% @@@             @@@ &@@@@@ %@@  ")       
+	print("   @@     @@@ @@@@  @@&               &@@  @@@@ @@@     @@ ") 
+	print("         .@@@@@@@ @@@  @@@@@@%,(@@@@@@  @@@ @@@@@@@. ")       
+	print("           @@@@  @@@@@@(.@@@@@@@@@@@, @@@@@@  @@@@")          
+	print("            @@ @@@@@@@   @  @@@@@  @   @@@@@@@ @@  ")         
+	print("        (@@@  @@@@@@@    *@  (@@  @.    @@@@@@@  @@@# ")      
+	print("         @@ @@@     @@@@@   @@@@@   @@@@@     @@@ @@  ")      
+	print("        @  @@@          .@@@@@@@@@@@           @@@  @ ")      
+	print("       @ @@@                                     @@@ @  ")    
+	print("     @  @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@  @  ")  
+	print("    @                                                   @")   
+	print("           @     @@ @(@@@@@@@@@@@@@@@@@#@ @@ .   @      ")    
+	print("        #       @    @% @*@ @ @ @ @*@ %@ .  @       (   ")    
+	print("              @     @    @    @   .@    @     @   ")          
+	print("                   @     @    @    @     @     ")             
+	print("                        @     @     @     .  ")               
+	print(" 				     _____                   _     ")
+	print("				    |   | |___ _____ ___ ___|_|___ ")
+	print("				    | | | | -_|     | -_|_ -| |_ -|")
+	print("				    |_|___|___|_|_|_|___|___|_|___|")
+	print("                   Brought to you by Darklord")
+	print("                    --: based on fantom :--")
+	print("                             v1.7")  
+	print("
+")
+	print("<color=red>-|</color> Type a target IP/Domain to attack.")
+	print("<color=red>-|</color> Type <color=yellow>'random'</color> to generate a random ip to attack.")
+	print("<color=red>-|</color> Type <color=yellow>'help'</color> for a list of commands.")
+end function
+
+hackrouter = function(ip,lan)
+	
+	r=get_router(ip)
+	
+	netsess = mx.net_use(ip)
+	
+	lib = netsess.dump_lib
+	addrs = mx.scan(lib)
+	
+	exhandler = function(addr,unsec)
+		ex = lib.overflow(addr,unsec,lan)
+		
+		if typeof(ex) == "computer" then
+			
+			pwd = ex.File("/etc/passwd")
+			if pwd != null then
+				print(pwd.get_content)
+			end if
+			
+		end if
+		
+		if typeof(ex) == "shell" then
+			print("<color=red>Found a shell")
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest", ex)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest", ex)
+				myPC.scp(current_path+"/nemesis", "/home/guest", ex)
+				myPC.scp(current_path+"/ScanLan.exe", "/home/guest", ex)
+				myPC.scp("/lib/metaxploit.so", "/home/guest", ex)
+				myPC.scp("/lib/crypto.so", "/home/guest", ex)
+				myPC.scp("/usr/bin/ScanLan.exe", "/home/guest", ex)
+				print("<color=red>Bounced files to /home/guest/")
+				ex.launch("/home/guest/nemesis")
+				exit
+			end if 
+			print("would you like too use the shell y/n")
+			said = user_input("Answer:")
+			if said == "y" then 
+				ex.start_terminal
+			end if
+		end if
+		
+		
+		
+	end function
+	
+	
+	for addr in addrs
+		
+		info = mx.scan_address(lib,addr)
+		info = info.remove("decompiling source...").remove("searching unsecure values...")
+		info = info[2:]
+		
+		while info.indexOf("Unsafe check: ") != null or info.indexOf("<b>") != null or info.indexOf("</b>") != null
+			info = info.remove("Unsafe check: ").remove("<b>").remove("</b>")
+		end while
+		
+		while info.indexOf("loop in array ") != null
+			info = info.replace("loop in array ", "<tag>")
+		end while
+		
+		while info.indexOf("string copy in ") != null
+			info = info.replace("string copy in ", "<tag>")
+		end while
+		
+		while info.indexOf("<tag>") != null
+			a = info.indexOf("<tag>") + 5
+			info = info.remove(info[:a])
+			str = info[:info.indexOf(".")]
+			exhandler(addr,str)
+		end while	
+	end for
+end function
+
+
+fwdisable = function(ip)
+	
+	r=get_router(ip)
+	
+	netsess = mx.net_use(ip)
+	
+	lib = netsess.dump_lib
+	addrs = mx.scan(lib)
+	
+	exhandler = function(addr,unsec)
+		ex = lib.overflow(addr,unsec)	
+		net_session = mx.net_use( target )
+		if not net_session then exit("Error: can't connect to net session")
+		metaLib = netsess.dump_lib
+		result = metaLib.overflow(addr, unsec)
+	end function
+	
+	
+	for addr in addrs
+		
+		info = mx.scan_address(lib,addr)
+		info = info.remove("decompiling source...").remove("searching unsecure values...")
+		info = info[2:]
+		
+		while info.indexOf("Unsafe check: ") != null or info.indexOf("<b>") != null or info.indexOf("</b>") != null
+			info = info.remove("Unsafe check: ").remove("<b>").remove("</b>")
+		end while
+		
+		while info.indexOf("loop in array ") != null
+			info = info.replace("loop in array ", "<tag>")
+		end while
+		
+		while info.indexOf("string copy in ") != null
+			info = info.replace("string copy in ", "<tag>")
+		end while
+		
+		while info.indexOf("<tag>") != null
+			a = info.indexOf("<tag>") + 5
+			info = info.remove(info[:a])
+			str = info[:info.indexOf(".")]
+			exhandler(addr,str)
+		end while
+		
+		//print(info)
+		
+	end for
+	
+	
+end function
+
+hack = function(ip,port,userspass)
+	
+	shells = []
+	
+	r=get_router(ip)
+	
+	netsess = mx.net_use(target,port)
+	lib = netsess.dump_lib
+	addrs = mx.scan(lib)
+	
+	exhandler = function(addr,unsec)
+		ex = lib.overflow(addr,unsec, userspass)
+		
+		
+		if typeof(ex) == "shell" then
+			file = ex.host_computer.File("/home/guest")
+			file.chmod("o+wrx",1)
+			file.chmod("g+wrx",1)
+			file.chmod("u+wrx",1)
+		end if
+	
+		if typeof(ex) == "computer" then
+			file = ex.File("/home/guest")
+			file.chmod("o+wrx",1)
+			file.chmod("g+wrx",1)
+			file.chmod("u+wrx",1)
+		end if
+		
+		
+		if typeof(ex) == "shell" then
+			ex.host_computer.touch("/home/guest", ".Mail.txt")
+			user = ex.host_computer.File("/home/guest/.Mail.txt").owner 
+			ex.host_computer.File("/home/guest/.Mail.txt").delete
+			shells.push(user+ ":" +addr+ ":" + unsec)
+		end if
+		
+		net_session = mx.net_use( target )
+		if not net_session then exit("Error: can't connect to net session")
+		metaLib = netsess.dump_lib
+		result = metaLib.overflow(addr, unsec)
+		
+		
+		if typeof(ex) == "shell" and bdumpS == 0 then
+			users = ex.host_computer.File("/home").get_folders
+			for user in users
+				bankFile = ex.host_computer.File("/home/"+user.name+"/Config/Bank.txt")
+				if bankFile == null then
+					print(user.name+ " doesnt have a bank account txt file")
+					continue
+				end if
+				numofaccs = bankacc.len - 1
+				if bankFile.get_content == bankacc[numofaccs] then
+					continue
+				else
+					bankacc.push(bankFile.get_content)
+				end if
+		end for
+		bdumpS = 1
+end if
+
+if typeof(ex) == "computer" and bdumpC == 0 then
+	users = ex.File("/home").get_folders
+	for user in users
+		bankFile = ex.File("/home/"+user.name+"/Config/Bank.txt")
+		if bankFile == null then
+			print(user.name+ " doesnt have a bank account txt file")
+			continue
+		end if
+		numofaccs = bankacc.len - 1
+		if bankFile.get_content == bankacc[numofaccs] then
+			continue
+		else
+			bankacc.push(bankFile.get_content)
+		end if
+	end for
+	bdumpC = 1
+	end if
+	
+		if typeof(ex) == "computer" then
+			
+			pwd = ex.File("/etc/passwd")
+			if not pwd == null then
+				if pwd.has_permission("r") then
+					//print("<color=red>" + pwd.get_content)
+					dumpedPasswords.push(pwd.get_content)
+				else
+					//print("<color=red>Dont have permission too read /etc/passwd</color>")
+				end if
+			else
+				//print("<color=red>The password file seems too have been deleted...</color>")
+			end if
+			
+		end if
+		
+	end function
+	
+	
+	for addr in addrs
+		
+		info = mx.scan_address(lib,addr)
+		info = info.remove("decompiling source...").remove("searching unsecure values...")
+		info = info[2:]
+		
+		while info.indexOf("Unsafe check: ") != null or info.indexOf("<b>") != null or info.indexOf("</b>") != null
+			info = info.remove("Unsafe check: ").remove("<b>").remove("</b>")
+		end while
+		
+		while info.indexOf("loop in array ") != null
+			info = info.replace("loop in array ", "<tag>")
+		end while
+		
+		while info.indexOf("string copy in ") != null
+			info = info.replace("string copy in ", "<tag>")
+		end while
+		
+		while info.indexOf("<tag>") != null
+			a = info.indexOf("<tag>") + 5
+			info = info.remove(info[:a])
+			str = info[:info.indexOf(".")]
+			exhandler(addr,str)
+		end while
+	end for
+	
+	shellsfunc = function()
+		b = 0
+		a = 0
+		print("
+<color=red>Avalible Shells")
+		for shell in shells
+			shellinfo = shells[a].split(":")
+			print("<color=red>"+ a + "" + ":</color> " + shellinfo[0]+ " " + shellinfo[1]+ " " + shellinfo[2])
+			a = a + 1
+		end for
+		
+		print("
+Just hit enter if you would like to go back.")
+		selectshell = user_input("
+Nemesis <color=red>[select a shell]</color> > ")
+		args = selectshell.split(" ")
+		
+		shellcount = shells.len - 1
+		
+		if args[0] == "decipher" then
+			hash = args[1]
+			got = crypto.decipher(hash)
+			print("<color=red>Decipherd password: </color>" + got)
+		end if
+		
+		if selectshell > shellcount then
+			shellsfunc()
+			return
+		end if
+		if selectshell == "0" then
+			shellinfo = shells[0].split(":")
+			shell0 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell0)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell0)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell0)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell0)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell0)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell0.start_terminal
+		end if
+		if selectshell == "1" then
+			shellinfo = shells[1].split(":")
+			shell1 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell1)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell1)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell1)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell1)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell1)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell1.start_terminal
+		end if
+		if selectshell == "2" then
+			shellinfo = shells[2].split(":")
+			shell2 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell2)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell2)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell2)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell2)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell2)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell2.start_terminal
+		end if
+		if selectshell == "3" then
+			shellinfo = shells[3].split(":")
+			shell3 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell3)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell3)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell3)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell3)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell3)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell3.start_terminal
+		end if
+		if selectshell == "4" then
+			shellinfo = shells[4].split(":")
+			shell4 = lib.overflow(shellinfo[1],shellinfo[2])
+			print(shellinfo)
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell4)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell4)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell4)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell4)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell4)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell4.start_terminal
+		end if
+		if selectshell == "5" then
+			shellinfo = shells[5].split(":")
+			shell5 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell5)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell5)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell5)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell5)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell5)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell5.start_terminal
+		end if
+		if selectshell == "6" then
+			shellinfo = shells[6].split(":")
+			shell6 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell6)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell6)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell6)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell6)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell6)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell6.start_terminal
+		end if
+		if selectshell == "7" then
+			shellinfo = shells[7].split(":")
+			shell7 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell7)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell7)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell7)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell7)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell7)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell7.start_terminal
+		end if
+		if selectshell == "8" then
+			shellinfo = shells[8].split(":")
+			shell8 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell8)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell8)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell8)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell8)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell8)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell8.start_terminal
+		end if
+		if selectshell == "9" then
+			shellinfo = shells[9].split(":")
+			shell9 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell9)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell9)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell9)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell9)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell9)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell9.start_terminal
+		end if
+		if selectshell == "10" then
+			shellinfo = shells[10].split(":")
+			shell10 = lib.overflow(shellinfo[1],shellinfo[2])
+			bounce = user_input("Would you like to bounce? y/n: ")
+			if bounce == "y" then
+				myPC = get_shell
+				myPC.scp(current_path+ "/metaxploit.so", "/home/guest/", shell10)
+				myPC.scp(current_path+ "/crypto.so", "/home/guest/", shell10)
+				myPC.scp(current_path+"/nemesis", "/home/guest/", shell10)
+				myPC.scp("/lib/metaxploit.so", "/home/guest/", shell10)
+				myPC.scp("/lib/crypto.so", "/home/guest/", shell10)
+				print("<color=red>Bounced files to /home/guest/")
+			end if 
+			shell10.start_terminal
+		end if
+	end function
+	
+	if bankacc.len == 1 then
+		//do nothing
+		else
+			print("
+<color=red>Bank Accounts:")
+			bankacc.remove("X")
+			bankacc.sort
+			acclen = bankacc.len
+			print(acclen)
+			
+			for i in range (4, 0)
+				if bankacc[i] == bankacc[i+1] then
+					bankacc.remove(bankacc[i+1])
+			end if
+		end for
+			
+			for banks in bankacc
+				print(banks)
+		   end for
+	end if
+	
+	
+	if dumpedPasswords.len == 0 then
+		//do nothing
+		else
+			print("
+<color=red>passwd file:")
+			for passes in dumpedPasswords
+				print(passes)
+		end for
+	end if
+	
+	if shells.len == 0 then
+		usr_shell()
+	else
+		shellsfunc()
+	end if
+	
+	
+end function
+
+
+system_shell = function()
+	lanip = get_shell.host_computer.local_ip
+	pubip = get_shell.host_computer.public_ip
+	user = active_user
+	message = user_input("
+"+user+"-<color=red>["+pubip+"-"+lanip+"]</color> > ")
+	args = message.split(" ")
+	
+	if args[0] == "commands" or args[0] == "help" then
+		print("
+Local Commands.
+")
+		
+		print("<color=red>-|</color> <color=yellow>secure</color> -> secure / chmods the current system.")
+		print("<color=red>-|</color> <color=yellow>decipher [file]</color> -> Fancy version of the decipher tool.")
+		print("<color=red>-|</color> <color=yellow>rshell_interface</color> -> Nemesis rshell interface.")
+		print("<color=red>-|</color> <color=yellow>localhack</color> -> Attempt Local escalate privileges.")
+		print("<color=red>-|</color> <color=yellow>bankhack</color> -> Dump all bank accounts from the system.")
+		print("<color=red>-|</color> <color=yellow>corruptsys</color> -> corrupt the current system.")
+		print("<color=red>-|</color> <color=yellow>wipelogs</color> -> corrupt/wipe the log file.")
+		print("<color=red>-|</color> <color=yellow>exit</color> -> To go back to the main menu.")
+		print("<color=red>-|</color> <i>More soon..</i>
+")
+		
+		
+	end if
+	
+	if args[0] == "wipelogs" then
+		corruptlogs()
+	end if
+	
+	if args[0] == "shell" then
+		get_shell.start_terminal
+		exit
+	end if
+	
+	if args[0] == "corruptsys" then
+		corruptSystem()
+	end if
+	
+	if args[0] == "localhack" then
+		localhack()
+	end if
+	
+	if args[0] == "exit" then
+		LOGO()
+		menu()
+	end if
+	
+	if args[0] == "bankhack" then
+		bankhack
+	end if
+	
+	
+	if args[0] == "rshell_interface" then
+		victims = mx.rshell_server
+		l = {}
+		c = 0
+		for victim in victims
+			ip = victim.host_computer.public_ip
+			local = victim.host_computer.local_ip	
+			print(c+". shell@"+ip+"-"+local)
+			l[c]=victim
+			c = c +1
+		end for
+		pick = user_input("number:")
+		l[pick.to_int].start_terminal
+	end if
+	
+	if args[0] == "decipher" then
+		hash = args[1]
+		got = crypto.decipher(hash)
+		print(got)
+	end if
+	
+	if args[0] == "secure" then
+		
+		if not active_user == "root" then
+			print("<color=red>Nemesis cannot be sure that this command worked due to no root access</color>")	
+			
+		end if
+		
+		get_shell.host_computer.File("/").chmod("o-wrx",1)
+		get_shell.host_computer.File("/").chmod("u-wr",1)
+		get_shell.host_computer.File("/").chmod("g-wr",1)
+		
+		pwd = get_shell.host_computer.File("/etc/passwd")
+		if not pwd == null then
+			pwd.delete()	
+		end if
+		
+		print("<color=red>Nemesis has secured this machine.")
+		print("<color=red>You have too run sudo an get root before you can do anything or your machine</color>")
+		
+	end if
+	
+	
+	if args[0] == "exit" then
+		LOGO()
+		menu()
+		return
+	end if
+	
+	
+	system_shell()
+end function
+
+menu = function()
+	pubip = get_shell.host_computer.public_ip
+	lanip = get_shell.host_computer.local_ip
+	user = active_user
+	target = user_input("
+Target IP: ")
+	
+	if target == "bankhack" then
+		bankhack
+	end if
+	
+	if target == "shell" then
+		get_shell.start_terminal
+	end if
+	
+	if target == "random" then
+		part_one = floor((rnd * 255) + 1)
+		part_two = floor((rnd * 255) + 1)
+		part_three = floor((rnd * 255) + 1)
+		part_four = floor((rnd * 255) + 1)
+		randip = part_one+"."+part_two+"."+part_three+"."+part_four
+		if is_valid_ip(randip) then
+			print("
+<color=red>			Found ip address</color>
+")
+			print(randip)
+			target = randip
+		else
+			menu()
+		end if
+	end if
+	
+	if target == "decipher" then
+		hash = args[1]
+		got = crypto.decipher(hash)
+		print(got)
+	end if
+	
+	if target == "lans" then
+		lans = target_router.devices_lan_ip
+		for lan in lans
+			if target_router.public_ip == get_router.public_ip and get_shell.host_computer.lan_ip == lan then
+				print(lan+" <color=green>[YOU]</color>")
+			else
+				print(lan)
+			end if
+		end for
+	end if
+	
+	if target == "wipelogs" then
+		corruptlogs()
+	end if
+	
+	if target == "help" then
+		helpMenu()
+	end if
+	
+	if target == "corruptsys" then
+		corruptAnswer = user_input("Are you sure you want to corrupt the current system? y/n: ")
+		if corruptAnswer == "y" then
+			corruptSystem()
+		end if
+	end if
+	
+	if target == "localhack" then
+		localhack()
+	end if
+	
+	
+	if target == "local" then 
+		print("
+Local Commands.
+")
+		
+		print("<color=red>-|</color> <color=yellow>secure</color> -> chmods the current system.")
+		print("<color=red>-|</color> <color=yellow>decipher [hash]</color> -> Fancy version of the decipher tool.")
+		print("<color=red>-|</color> <color=yellow>rshell_interface</color> -> Nemesis rshell interface.")
+		print("<color=red>-|</color> <color=yellow>localhack</color> -> Attempt Local privilege escalation.")
+		print("<color=red>-|</color> <color=yellow>bankhack</color> -> Dump all bank accounts from the system.")
+		print("<color=red>-|</color> <color=yellow>corruptsys</color> -> corrupt the current system.")
+		print("<color=red>-|</color> <color=yellow>exit</color> -> To go back to the main menu.")
+		print("<color=red>-|</color> <i>More soon..</i>
+")
+		system_shell()
+	end if
+	
+	isLanIp = is_lan_ip( target )
+	ports = null
+	if isLanIp then
+		router = get_router;
+	else 
+		router = get_router( target )
+	end if
+	
+	if router == null then exit("ip address not found")
+	ports = null
+	
+	if not isLanIp then
+		ports = router.used_ports
+	else
+		ports = router.device_ports(target)
+	end if
+	
+	if ports == null then 
+		print ("ip address not found")
+		menu()
+end if
+
+	if typeof(ports) == "string" then exit(ports)
+	
+	print("
+<color=red>			Port information</color>
+")
+	
+	info = "PORT STATE SERVICE VERSION LAN"
+	
+	for port in ports
+		service_info = router.port_info(port)
+		lan_ips = port.get_lan_ip
+		port_status = "open"
+		
+		if(port.is_closed and not isLanIp) then
+			port_status = "closed"
+		end if
+		
+		info = info + "
+" + port.port_number + " " + port_status + " " + service_info + " " + lan_ips
+	end for
+	print(format_columns(info) + "
+")
+	
+	//added code
+	target_router = get_router(target)
+	target_domain = nslookup(target)
+	
+	if not target_domain == "Not found" then
+		print("
+<color=green>Valid domain detected, using IP instead..</color>")
+		target_router = target_domain
+	end if
+	
+	
+	if target_router == null then
+		
+		//menu
+	end if
+	
+	if not target_domain == "Not found" then
+		get_router = get_router(target_router)
+	end if
+	
+	
+	print("
+<color=red>			WHOIS information</color>")
+	print(whois(router.public_ip)+"
+")
+	
+	print("
+<color=red>			Other information</color>
+")
+	kernel = mx.net_use(router.public_ip).dump_lib.version
+	print("<color=yellow>kernel_router: "+kernel+"
+")
+	
+	print("Type <color=yellow>'commands'</color> too see commands.")
+	print("Alternatively you can type <color=yellow>'exit'</color> too inspect another IP.")
+	
+	usr_shell = function()
+		message = user_input("
+Nemesis <color=red>["+target+"]</color> > ")
+		args = message.split(" ")
+		
+		
+		if args[0] == "commands" or args[0] == "help" then
+			
+			print("
+Reconnaissance Commands.
+")
+			print("<color=red>-|</color> <color=yellow>wifi</color>	->	Gets wifi information.")
+			print("<color=red>-|</color> <color=yellow>lans</color> ->	Gets all devices on the network.")
+			print("<color=red>-|</color> <color=yellow>router</color> -> Gets the routers local IP.")
+			print("<color=red>-|</color> <color=yellow>decipher [hash]</color> -> Deciphers a hash")
+			print("<color=red>-|</color> <color=yellow>smtp [port]</color> -> Shows smtp information")
+			print("<color=red>-|</color> <color=yellow>sniffer</color> -> Sniffs for outbound connections")
+			print("<color=red>-|</color> <color=yellow>localhack</color> -> Attempt Local privilege escalation.")
+			print("<color=red>-|</color> <color=yellow>shell</color> -> Drops you into a shell.")
+			
+			print("
+Hacking Commands.
+")
+			print("<color=red>-|</color> <color=yellow>hack [port]</color> -> Have Nemesis do the hacking for you")
+			print("<color=red>-|</color> <color=yellow>routerhack [lanIP]</color> -> Nemesis will hack this lan address through the router")
+			
+			
+			print("<color=red>-|</color><i>More soon..</i>")
+			
+		end if
+		
+		
+		if args[0] == "shell" then
+			get_shell.start_terminal
+		end if
+		
+		if args[0] == "localhack" then
+			localhack()
+		end if
+		
+		if args[0] == "sniffer" then
+			mx.sniffer
+		end if
+		
+		if args[0] == "hack" then
+			port = args[1].to_int
+			passwd = user_input("<color=red>What password would you like to inject if possible: ")
+			hack(target_router,port,passwd)
+		end if
+		
+		if args[0] == "routerhack" then
+			lan = args[1] 
+			hackrouter(target_router.public_ip,lan)
+		else
+		end if
+		
+	end if
+	
+	if args[0] == "smtp" then
+		port = args[1].to_int
+		got = crypto.smtp_user_list(target_router.public_ip,port)
+		
+		for mail in got
+			print(mail)
+		end for
+		
+	end if
+	
+	if args[0] == "wifi" then
+		print("ESSID: "+target_router.essid_name)
+		print("BSSID: "+target_router.bssid_name)
+		crypto.airmon("start","wlan0")
+		networks = get_shell.host_computer.wifi_networks("wlan0")
+		if networks.indexOf(target_router.essid_name) != null and networks.indexOf(target_router.bssid_name) != null then
+			print("<color=green> This WIFI is in range!</color>")
+		else
+			print("Not in range.")
+		end if
+		
+		
+	end if
+	
+	if args[0] == "router" then
+		
+		print(target_router.local_ip)
+		
+	end if
+	
+	if args[0] == "decipher" then
+		hash = args[1]
+		got = crypto.decipher(hash)
+		print(got)
+	end if
+	
+	if args[0] == "lans" then
+		
+		
+		lans = target_router.devices_lan_ip
+		
+		for lan in lans
+			if target_router.public_ip == get_router.public_ip and get_shell.host_computer.local_ip == lan then
+				print(lan+" <color=green>[YOU]</color>")
+			else
+				print(lan)
+			end if
+		end for
+		
+		
+	end if
+	
+	
+	if args[0] == "exit" then 
+		LOGO()
+		return 
+	end if
+	
+	usr_shell
+end function
+usr_shell
+
+menu
+end function
+
+LOGO()
+menu
+end if
+
+
+
+
+

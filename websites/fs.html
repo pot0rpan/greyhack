@@ -1,0 +1,230 @@
+<style>
+html {
+    font-family: 'Courier New';
+}
+
+body {
+    background-color: black;
+    margin: none;
+}
+
+td {
+	width: 100px;
+}
+
+.inline {
+    display:inline;
+}
+
+.terminal {
+    /* margin-top: 15%; */
+    margin-left: 10%;
+    width: 80%;
+    font-size: 15px;
+    /*border: 5px solid red;*/
+    border-width: 5px;
+    border-style: solid;
+    /* border-image: linear-gradient(rgba(255, 0, 0, 1), rgba(255, 0, 0, 0.1)) 50 round; */
+    border-color: red;
+}
+
+.terminal > .head {
+    background-color: #00262CFF;
+    color: #00DBC6FF;
+    /*border: 1px solid black;*/
+    padding: 0.5%;
+    font-size: 15px;
+}
+
+.terminal > .body {
+    background-color: black;
+    color:lawngreen;
+    /*border: 1px solid black;*/
+    height: 80vh;
+    padding: 1%;
+}
+
+.cmd {
+    background-color: black;
+    border: none;
+    color:lawngreen;
+    padding: 1%;
+}
+
+.cmd {
+    background-color: black;
+    border: none;
+    outline: none;
+    /*border-color: black;*/
+    color:lawngreen;
+    padding: 1%;
+    width: 15vw;
+    font-size: 15px;
+    /* font-size: 15px; */
+}
+
+input {
+	height: 5vh;
+}
+
+#content {
+    color: lawngreen;
+}
+</style>
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Document</title>
+
+</head>
+
+<body>
+
+    <h1>fs script</h1>
+    <main>
+        <div class="terminal">
+            <div class="head">Terminal</div>
+            <div class="body">root@localhost:<span id="c_path">/root</span>#
+                <form class="inline">
+                    <input id="cmdID" class="cmd" onkeydown="parseInput()">
+                </form>
+                <div id="content"></div>
+            </div>
+            
+        </div>
+        
+    </main>
+    <script>
+
+var fs_string = "/etc/passwd両passwd両root両root両0両-rw-r-----両root:557bd8a8f6a2a6756575d427959652cd両0両両丠/etc/xorg.conf両xorg.conf両root両root両0両-rw-r-----両両0両両丠/etc/fstab両fstab両root両root両0両-rw-r-----両両0両両丠/etc両etc両root両root両0両drwxr-x---両can't open /etc. Binary file.両1両両/etc/passwd丢/etc/xorg.conf丢/etc/fstab丠/lib/init.so両init.so両root両root両1930433両-rw-r-----両null両0両両丠/lib/kernel_module.so両kernel_module.so両root両root両6433934両-rw-r-----両null両0両両丠/lib/net.so両net.so両root両root両3978596両-rw-r-----両null両0両両丠/lib/libssh.so両libssh.so両root両root両2736922両-rwxr-xr-x両null両0両両丠/lib両lib両root両root両15079885両drwxr-----両can't open /lib. Binary file.両1両両/lib/init.so丢/lib/kernel_module.so丢/lib/net.so丢/lib/libssh.so丠/sys/xorg.sys両xorg.sys両root両root両2523431両-r-x------両null両0両両丠/sys/config.sys両config.sys両root両root両4457361両-rw-------両null両0両両丠/sys/network.cfg両network.cfg両root両root両2918415両-rw-------両null両0両両丠/sys両sys両root両root両9899207両drwxr-xr-x両can't open /sys. Binary file.両1両両/sys/xorg.sys丢/sys/config.sys丢/sys/network.cfg丠/root/Desktop両Desktop両root両root両0両drwxrwx---両can't open /root/Desktop. Binary file.両1両両丠/root/Downloads両Downloads両root両root両0両drwxrwx---両can't open /root/Downloads. Binary file.両1両両丠/root/Config両Config両root両root両0両drwxrwx---両can't open /root/Config. Binary file.両1両両丠/root/.Trash両.Trash両root両root両0両drwx------両can't open /root/.Trash. Binary file.両1両両丠/root/hello両hello両root両root両6両-rwxr-xr-x両world!両0両両丠/root/myprogram両myprogram両root両root両5341216両-rwxr-xr-x両null両0両両丠/root両root両root両root両5341222両drwxr-----両can't open /root. Binary file.両1両/root/Desktop丢/root/Downloads丢/root/Config丢/root/.Trash両/root/hello丢/root/myprogram丠/home/guest/Desktop両Desktop両guest両guest両0両drwxrwxrwx両can't open /home/guest/Desktop. Binary file.両1両両丠/home/guest/Downloads両Downloads両guest両guest両0両drwxrwxrwx両can't open /home/guest/Downloads. Binary file.両1両両丠/home/guest/Config両Config両guest両guest両0両drwxrwxrwx両can't open /home/guest/Config. Binary file.両1両両丠/home/guest/.Trash両.Trash両guest両guest両0両drwx------両can't open /home/guest/.Trash. Binary file.両1両両丠/home/guest両guest両guest両guest両0両drwxrwxrwx両can't open /home/guest. Binary file.両1両/home/guest/Desktop丢/home/guest/Downloads丢/home/guest/Config丢/home/guest/.Trash両丠/home両home両root両root両0両drwxr-xr-x両can't open /home. Binary file.両1両/home/guest両丠/var/system.log両system.log両root両root両5497694両-rwxr-xr-x両null両0両両丠/var両var両root両root両5497694両drwxr-xr-x両can't open /var. Binary file.両1両両/var/system.log丠/bin/cd両cd両root両root両3844385両-rwxr-xr-x両null両0両両丠/bin/ls両ls両root両root両3390149両-rwxr-xr-x両null両0両両丠/bin/ps両ps両root両root両711214両-rwxr-xr-x両null両0両両丠/bin/pwd両pwd両root両root両1439943両-rwxr-xr-x両null両0両両丠/bin/ifconfig両ifconfig両root両root両6324212両-rwxr-xr-x両null両0両両丠/bin/iwconfig両iwconfig両root両root両532797両-rwxr-xr-x両null両0両両丠/bin/iwlist両iwlist両root両root両2053717両-rwxr-xr-x両null両0両両丠/bin/cat両cat両root両root両3543036両-rwxr-xr-x両null両0両両丠/bin/rm両rm両root両root両5837535両-rwxr-xr-x両null両0両両丠/bin/mv両mv両root両root両2051063両-rwxr-xr-x両null両0両両丠/bin/cp両cp両root両root両1568543両-rwxr-xr-x両null両0両両丠/bin/ssh両ssh両root両root両5977445両-rwxr-xr-x両null両0両両丠/bin/ftp両ftp両root両root両2059166両-rwxr-xr-x両null両0両両丠/bin/mkdir両mkdir両root両root両593719両-rwxr-xr-x両null両0両両丠/bin/rmdir両rmdir両root両root両4615924両-rwxr-xr-x両null両0両両丠/bin/chmod両chmod両root両root両1117805両-rwxr-xr-x両null両0両両丠/bin/reboot両reboot両root両root両5974939両-rwxr-xr-x両null両0両両丠/bin/whois両whois両root両root両1919252両-rwxr-xr-x両null両0両両丠/bin/sudo両sudo両root両root両3414116両-rwxr-xr-x両null両0両両丠/bin/useradd両useradd両root両root両3262538両-rwxr-xr--両null両0両両丠/bin/userdel両userdel両root両root両4120058両-rwxr-xr--両null両0両両丠/bin/passwd両passwd両root両root両6744810両-rwxr-xr--両null両0両両丠/bin/nslookup両nslookup両root両root両5185184両-rwxr-xr--両null両0両両丠/bin/build両build両root両root両383465両-rwxr-xr--両null両0両両丠/bin/touch両touch両root両root両6635557両-rwxr-xr--両null両0両両丠/bin/chown両chown両root両root両1511581両-rwxr-xr--両null両0両両丠/bin/chgrp両chgrp両root両root両4437801両-rwxr-xr--両null両0両両丠/bin/groupadd両groupadd両root両root両766536両-rwxr-xr--両null両0両両丠/bin/groupdel両groupdel両root両root両5901172両-rwxr-xr--両null両0両両丠/bin/groups両groups両root両root両6001837両-rwxr-xr-x両null両0両両丠/bin/kill両kill両root両root両822724両-rwxr-xr-x両null両0両両丠/bin/ping両ping両root両root両817942両-rwxr-xr-x両null両0両両丠/bin両bin両root両root両103560165両drwxrwxr-x両can't open /bin. Binary file.両1両両/bin/cd丢/bin/ls丢/bin/ps丢/bin/pwd丢/bin/ifconfig丢/bin/iwconfig丢/bin/iwlist丢/bin/cat丢/bin/rm丢/bin/mv丢/bin/cp丢/bin/ssh丢/bin/ftp丢/bin/mkdir丢/bin/rmdir丢/bin/chmod丢/bin/reboot丢/bin/whois丢/bin/sudo丢/bin/useradd丢/bin/userdel丢/bin/passwd丢/bin/nslookup丢/bin/build丢/bin/touch丢/bin/chown丢/bin/chgrp丢/bin/groupadd丢/bin/groupdel丢/bin/groups丢/bin/kill丢/bin/ping丠/usr/bin/FileExplorer.exe両FileExplorer.exe両root両root両3240665両-rwxr-xr-x両null両0両両丠/usr/bin/Terminal.exe両Terminal.exe両root両root両3436420両-rwxr-xr-x両null両0両両丠/usr/bin/Mail.exe両Mail.exe両root両root両6993600両-rwxr-xr-x両null両0両両丠/usr/bin/Browser.exe両Browser.exe両root両root両1628698両-rwxr-xr-x両null両0両両丠/usr/bin/Notepad.exe両Notepad.exe両root両root両1274561両-rwxr-xr-x両null両0両両丠/usr/bin/Settings.exe両Settings.exe両root両root両4983706両-rwxr-xr-x両null両0両両丠/usr/bin/LogViewer.exe両LogViewer.exe両root両root両3402140両-rwxr-xr-x両null両0両両丠/usr/bin/CodeEditor.exe両CodeEditor.exe両root両root両3375448両-rwxr-xr-x両null両0両両丠/usr/bin両bin両root両root両28335238両drwxrwxr-x両can't open /usr/bin. Binary file.両1両両/usr/bin/FileExplorer.exe丢/usr/bin/Terminal.exe丢/usr/bin/Mail.exe丢/usr/bin/Browser.exe丢/usr/bin/Notepad.exe丢/usr/bin/Settings.exe丢/usr/bin/LogViewer.exe丢/usr/bin/CodeEditor.exe丠/usr両usr両root両root両28335238両drwxrwxr-x両can't open /usr. Binary file.両1両/usr/bin両丠/boot/System.map両System.map両root両root両6450084両-rw-------両null両0両両丠/boot/initrd.img両initrd.img両root両root両6578080両-r--------両null両0両両丠/boot/kernel.img両kernel.img両root両root両2231574両-r--------両null両0両両丠/boot両boot両root両root両15259738両drwxr-xr-x両can't open /boot. Binary file.両1両両/boot/System.map丢/boot/initrd.img丢/boot/kernel.img丠/server/conf/sshd.conf両sshd.conf両root両root両0両-rwxr-xr-x両Nothing here両0両両丠/server/conf両conf両root両root両0両drwxr-xr-x両can't open /server/conf. Binary file.両1両両/server/conf/sshd.conf丠/server/sshd両sshd両root両root両229547両-rwxr-xr-x両null両0両両丠/server/encode.src両encode.src両root両root両0両-rwxr-xr-x両Nothing here両0両両丠/server/decode.bin両decode.bin両root両root両6788020両-rwxr-xr-x両null両0両両丠/server両server両root両root両7017567両drwxr-xr-x両can't open /server. Binary file.両1両/server/conf両/server/sshd丢/server/encode.src丢/server/decode.bin丠/両/両root両root両189990716両drwxr--r--両can't open /. Binary file.両1両/etc丢/lib丢/sys丢/root丢/home丢/var丢/bin丢/usr丢/boot丢/server両";
+
+function get_fs_from_string(str) {
+    var FS = {};
+    strSplit = str.split("丠");
+    tags = ["path", "name", "owner", "group", "size", "permissions", "get_content", "is_folder", "get_folders", "get_files"];
+    for (let i = 0; i < strSplit.length; i++) {
+        items = strSplit[i].split("両")
+        FS[items[0]] = {};
+        for (let j = 0; j < tags.length; j++) {
+            if (j === 8 || j === 9) {
+                s = items[j].split("丢");
+                if (s[0] !== "") {
+                    FS[items[0]][tags[j]] = items[j].split("丢");
+                }
+                else {
+                    FS[items[0]][tags[j]] = [];
+                }
+            }
+            else {
+                FS[items[0]][tags[j]] = items[j];
+            }
+        }
+    }
+    return FS;
+}
+
+function padding(word, max, width) {
+    while (word.length < max + width) {
+        word = word + String.fromCharCode(160);//" ";
+    }
+    return word;// + " "*(max-word.length);
+}
+
+function format_columns(text, width) {
+    var biggest = 0;
+    // var result = [];
+    lines = text.split("<br>");
+    lines.forEach(function (line, index) {
+        //if (index > 1){
+        words = line.split(" ");
+        words.forEach(function (word, index) {
+            if (word.length > biggest) biggest = word.length;
+        });//}
+    });
+    let result = "";
+    lines.forEach(function (line, index) {
+        //if (index > 1){
+        words = line.split(" ");
+        words.forEach(function (word, index) {
+            //if (result === "")
+            
+            if (word !== "") {
+                result = result + padding(word, biggest, width);
+            }
+        });
+        result = result + "<br>"
+        //}
+    });
+    return result;
+}
+
+function parseInput() {
+    var x = document.getElementById("cmdID").value;
+	 //document.getElementById("content").innerHTML = x;
+    document.getElementById("content").innerHTML = run(x);//run(x);
+    //if (x[-1]!=='/') {
+    //    current_path = x;
+    //    document.getElementById("c_path").innerHTML = x;//run(x);
+    //}
+}
+
+function run(path) {
+    var fileSystem = get_fs_from_string(fs_string);
+    var output = "<table>";
+
+    // for (item in fileSystem[path]) {
+    //     output = fileSystem[path][item];
+    //     if (item === "get_files")
+    // }
+    if (fileSystem[path].is_folder == 0) {
+        output = fileSystem[path].get_content;
+    }
+    else {
+        array = fileSystem[path].get_folders;
+
+        array.forEach(function (folder, index) {
+            output = output + "<tr><td>" + fileSystem[folder].permissions + "</td><td>" + fileSystem[folder].owner + "</td><td>" + fileSystem[folder].group + "</td><td>" + fileSystem[folder].size + "</td><td>" + fileSystem[folder].name + "</td></tr>";
+        });
+        array = fileSystem[path].get_files;
+        array.forEach(function (folder, index) {
+            output = output + "<tr><td>" + fileSystem[folder].permissions + "</td><td>" + fileSystem[folder].owner + "</td><td>" + fileSystem[folder].group + "</td><td>" + fileSystem[folder].size + "</td><td>" + fileSystem[folder].name + "</td></tr>";
+        });
+
+        // for (folder in fileSystem[path].get_folders){
+        //      output = output+" "+fileSystem[folder].permissions+" "+fileSystem[folder].owner+" "+fileSystem[folder].group+" "+fileSystem[folder].size+" "+fileSystem[folder].name+"<br>";
+        // }
+
+        // for (folder in fileSystem[path].get_files){
+
+        // }
+        //output = fileSystem[path].get_folders;
+        output = output.split(String.fromCharCode(10)).join("<br>")+"</table>";
+    }
+    return output.split(String.fromCharCode(10)).join("<br>").split(String.fromCharCode(9)).join("  ");
+}
+
+var current_path = "/root";
+
+//var x = document.getElementById("cmdID");
+// const node = document.getElementsByClassName("cmdID")[0];
+// node.addEventListener("keyup", function(event) {
+
+//     if (event.key === "Enter") {
+//         event.preventDefault();
+//         var x = document.getElementById("cmdID").value;
+//         document.getElementById("content").innerHTML = x;
+//     }
+// });
+    //run(x);
+
+//document.getElementById("cmd").onsubmit = parseInput();
+
+//var FS = {};
+//FS["/"] = {"name":"/","path":"/","folders":[],"files":[]};
+// console.log(fileSystem["/home/guest"].name);
+
+</script>
+</body>
+
+</html>

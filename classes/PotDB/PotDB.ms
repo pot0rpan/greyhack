@@ -138,7 +138,12 @@ PotDB._writeFile = function(file, lines)
 end function
 
 PotDB._getDbFiles = function()
-  return self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+  files = self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
+  dbFiles = []
+  for file in dbFiles
+    if file.name.split(".")[-1] == "pdb" then dbFiles.push(file)
+  end for
+  return dbFiles
 end function
 
 // Public methods ------------------------------------
@@ -341,6 +346,35 @@ PotDb.updateMany = function(query, updates)
   return { "success": count > 0, "count": count }
 end function
 
+PotDB.stats = function()
+  avg = function(numArr)
+    if not numArr then return 0
+    total = 0
+    for num in numArr
+      total = total + num
+    end for
+    return total / numArr.len
+  end function
+
+  dbFiles = self._getDbFiles
+  stats = { "db": self.name, "objects": 0, "files": dbFiles.len, "avgObjSize": 0, "avgFileSize": 0 }
+  objs = []
+  avgObjSizePerFile = []
+  fileSizes = []
+
+  for file in dbFiles
+    parsedObjs = self._parseFile(file)
+    objs = objs + parsedObjs
+    avgObjSizePerFile.push(round(file.get_content.len / parsedObjs.len))
+    fileSizes.push(file.get_content.len)
+  end for
+
+  stats.objects = objs.len
+  stats.avgObjSize = avg(avgObjSizePerFile)
+  stats.avgFileSize = avg(fileSizes)
+
+  return stats
+end function
 
 
 // Usage ------------------------------------
@@ -379,3 +413,4 @@ end function
 // print(db.findMany({ "isPlayer": 0 }))
 // print(db.findMany({ }))
 // print(db.findOne({ "ip": "4.1.1.1" }).lans)
+// print(db.stats())

@@ -58,7 +58,7 @@ end function
 // @return {String} Signed JWT
 JWT.sign = function(payload, key, expiration = null)
   if typeof(payload) != "map" then return "Invalid payload, must be an object"
-  if expiration and typeof(expiration) == "number" then
+  if typeof(expiration) == "number" then
     payload.iat = self._getTime
     payload.exp = payload.iat + expiration
   end if
@@ -66,20 +66,24 @@ JWT.sign = function(payload, key, expiration = null)
   header = self._stringifyJSON({ "alg": self._hmac_alg, "typ": "JWT" })
   b64Header = Base64.encodeURL(header)
   b64Payload = Base64.encodeURL(self._stringifyJSON(payload))
-
   token = b64Header + "." + b64Payload
-
   signature = Base64.encodeURL(self._hmac(token + key))
 
   return token + "." + signature
 end function
 
 // @param token {String} Signed JWT
+// @return {Map} Return payload object without verifying signature or expiration
+JWT.decode = function(token)
+  payload = Base64.decodeURL(token.split(".")[1])
+  return self._parseJSON(payload)
+end function
+
+// @param token {String} Signed JWT
 // @param key {String} Secret key for signing and verifying JWT
-// @return {Map | null} Return payload object if valid, otherwise null
-JWT.decode = function(token, key)
+// @return {Map | null} Return payload object only if valid
+JWT.verify = function(token, key)
   parts = token.split(".")
-  header = Base64.decodeURL(parts[0])
   payload = Base64.decodeURL(parts[1])
   signature = Base64.decodeURL(parts[2])
 
@@ -91,23 +95,19 @@ JWT.decode = function(token, key)
   return parsedPayload
 end function
 
-// @param token {String} Signed JWT
-// @param key {String} Secret key for signing and verifying JWT
-// @return {Boolean} True if token is valid
-JWT.verify = function(token, key)
-  return self.decode(token, key) != null
-end function
-
 
 ///
 // Usage
 ///
 
-// print("Testing with expiration of 1 GH minute")
+print("Testing with expiration of 1 GH minute")
 
-// payload = { "name": "Pot", "isAdmin": true }
-// print("\nPlain payload: " + payload)
+payload = { "name": "Pot", "isAdmin": true }
+print("\nPlain payload: " + payload)
 
-// token = JWT.sign(payload, "secret", 60)
-// print("\nEncoded JWT: " +  token)
-// print("\nDecoded payload: " + JWT.decode(token, "secret"))
+token = JWT.sign(payload, "secret", 60)
+print("\nEncoded JWT: " +  token)
+print("\nDecoded payload: " + JWT.verify(token, "secret"))
+print("Waiting 5s to invalidate token...")
+wait(5)
+print("Decoded payload: " + JWT.verify(token, "secret"))

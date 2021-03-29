@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "2.1.2"
+_GSH_VERSION_ = "2.2.0"
 
 SERVER_IP = "215.29.222.227"
 SERVER_USER = "root"
@@ -23,6 +23,9 @@ CONFIG.PIPE_OPERATOR = "!"
 
 // Customizable via .gshrc *without* GSH_ prepended
 ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"], "HISTFILE": DATA_PATH + "/.gsh_history" }
+
+// Customizable via .gshrc as `alias name=command to run`
+ALIAS = {}
 
 // Populated at program start with files in DATA_PATH/scripts
 USER_COMMANDS = []
@@ -234,8 +237,12 @@ readConfigFile = function()
             continue // Skip invalid value
           end if
         end if
-
         globals.CONFIG[cfgKey] = val
+
+      else if key.indexOf("alias ") == 0 then
+        aliasName = key.split(" ")[-1]
+        ALIAS[aliasName] = val
+
       else
         if val.indexOf(":") != null then val = val.split(":") // Handle PATH list
         globals.ENV[key] = val
@@ -489,7 +496,7 @@ command["chmod"] = function(args)
   isRecursive = 0
 
   if args.len == 3 then
-      permissions = args[1]
+    permissions = args[1]
     pathFile = args[2]
     isRecursive = 1
   end if
@@ -1830,7 +1837,10 @@ end function
 
 command["changelog"] = function(_)
   lines = []
-  lines.push("v2.1.2")
+  lines.push("v2.2.0")
+  lines.push("<b></b> • Added simple command aliases, see .gshrc")
+
+  lines.push("\nv2.1.2")
   lines.push("<b></b> • Updated manual to explain external binary usage")
   
   lines.push("\nv2.1.1")
@@ -1962,7 +1972,7 @@ init = function()
   // Populate .gshrc if first run
   if isFirstRun then
     cfgFile = comp.File(DATA_PATH + "/.gshrc")
-    lines = ["# This is the Gsh config file, it contains configuration and environment variables."]
+    lines = ["# This is the Gsh config file, it contains configuration and environment variables, as well as command aliases."]
 
     lines.push("\n# Use one key=value pair per line to create environment variables.")
     lines.push("# These will be loaded every time Gsh runs.")
@@ -1977,6 +1987,9 @@ init = function()
     lines.push("# There are 4 special variables available for use ONLY in GSH_INPUT_PROMPT: %USER%, %CURRENT_PATH%, %IP%, and %LAN%.")
     lines.push("# These variables in GSH_INPUT_PROMPT will be injected with up-to-date values.")
     lines.push("# The default config values are shown below, uncomment and edit to customize.\n")
+
+    lines.push("\n# To create a command alias, follow the example below")
+    lines.push("# alias clearlog=rm /var/system.log && echo Deleted")
     
     for key in CONFIG.indexes
       lines.push("# GSH_" + key + "=" + CONFIG[key])
@@ -2085,6 +2098,10 @@ parseAndRunCommands = function(input)
     varStr = ENV[var]
     if typeof(varStr) == "list" then varStr = varStr.join(":")
     input = input.replace("%" + var, varStr)
+  end for
+
+  for name in ALIAS.indexes
+    input = input.replace(name, ALIAS[name])
   end for
 
   stdio = ""
@@ -2197,3 +2214,11 @@ end if
 print("<color=white><smallcaps><size=115%><b>Gsh</b></size></smallcaps> v" + _GSH_VERSION_ + " by Pot")
 init
 run
+
+
+         __                                     __   
+  ____  / /_     ____ ___  __  __   ____  _____/ /_  
+ / __ \/ __ \   / __ `__ \/ / / /  /_  / / ___/ __ \ 
+/ /_/ / / / /  / / / / / / /_/ /    / /_(__  ) / / / 
+\____/_/ /_/  /_/ /_/ /_/\__, /    /___/____/_/ /_/  
+                        /____/                       
