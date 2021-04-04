@@ -24,9 +24,6 @@ CONFIG.PIPE_OPERATOR = "!"
 // Customizable via .gshrc *without* GSH_ prepended
 ENV = { "USER": active_user, "PATH": ["/bin","/usr/bin"], "HISTFILE": DATA_PATH + "/.gsh_history" }
 
-// Customizable via .gshrc as `alias name=command to run`
-ALIAS = {}
-
 // Populated at program start with files in DATA_PATH/scripts
 USER_COMMANDS = []
 
@@ -238,11 +235,6 @@ readConfigFile = function()
           end if
         end if
         globals.CONFIG[cfgKey] = val
-
-      else if key.indexOf("alias ") == 0 then
-        aliasName = key.split(" ")[-1]
-        ALIAS[aliasName] = val
-
       else
         if val.indexOf(":") != null then val = val.split(":") // Handle PATH list
         globals.ENV[key] = val
@@ -1826,7 +1818,7 @@ command["update"] = function(_)
 
     // Download valid updated binary
     print("Verification complete, downloading\n") // newline or scp overwrites
-    wait(0.2) // Wait or scp prints before above line
+    wait(0.5) // Wait or scp prints before above line
     res = server.scp("/root/gsh", parent_path(program_path), HOST_SHELL)
     if res != 1 then return "update: could not download update"
     exit("Update complete\nRestart Gsh, then use the <b>changelog</b> command to view details")
@@ -1837,20 +1829,20 @@ end function
 
 command["changelog"] = function(_)
   lines = []
-  lines.push("v2.2.0")
-  lines.push("<b></b> • Added simple command aliases, see .gshrc")
-
-  lines.push("\nv2.1.2")
-  lines.push("<b></b> • Updated manual to explain external binary usage")
-  
-  lines.push("\nv2.1.1")
-  lines.push("<b></b> • Exit Gsh after successful update")
-  
-  lines.push("\nv2.1.0")
+  lines.push("v2.1.0")
   lines.push("<b></b> • Added <b>changelog</b> command")
   lines.push("<b></b> • Changed default pipe operator to <b>!</b>")
   lines.push("<b></b> • Fixed bug with monthly cron jobs")
   lines.push("<b></b> • Clarified output in a few commands")
+  
+  lines.push("\nv2.1.1")
+  lines.push("<b></b> • Exit Gsh after successful update")
+
+  lines.push("\nv2.1.2")
+  lines.push("<b></b> • Updated manual to explain external binary usage")
+  
+  lines.push("\nv2.2.0")
+  lines.push("<b></b> • Added -c option to run single commands, see `man` for info")
   return lines.join("\n")
 end function
 
@@ -1900,6 +1892,9 @@ command["man"] = function(args)
     lines.push("\nTo run all other binaries on your machine, prepend with <b>./</b> like <b>./nmap</b>")
     lines.push("This will search your current directory and your PATH for executable files with that name")
     lines.push("External binary output is not retrievable, so output will not be piped to other commands")
+
+    lines.push("\nTo run a single command and exit, use the `-c` option")
+    lines.push("Example: <b>gsh -c cat /etc/passwd " + CONFIG.PIPE_OPERATOR + " grep root")
     
     lines.push("\nIf you would like to create or edit built-in manual pages, create a file in <b>" + DATA_PATH + "/man</b>")
     lines.push("\nTo view usage of a specific command, run <b>man [command]")
@@ -1945,11 +1940,13 @@ command["man"] = function(args)
 end function
 
 // Main functions
-init = function()
+init = function(headless = false)
   globals.HOST_SHELL = get_shell
   globals.CURRENT_PATH = current_path
   globals.CRYPTO = loadLibrary("crypto.so")
   globals.META = loadLibrary("metaxploit.so")
+
+  if headless then return
 
   comp = HOST_SHELL.host_computer
   isFirstRun = false
@@ -1972,7 +1969,7 @@ init = function()
   // Populate .gshrc if first run
   if isFirstRun then
     cfgFile = comp.File(DATA_PATH + "/.gshrc")
-    lines = ["# This is the Gsh config file, it contains configuration and environment variables, as well as command aliases."]
+    lines = ["# This is the Gsh config file, it contains configuration and environment variables."]
 
     lines.push("\n# Use one key=value pair per line to create environment variables.")
     lines.push("# These will be loaded every time Gsh runs.")
@@ -1987,9 +1984,6 @@ init = function()
     lines.push("# There are 4 special variables available for use ONLY in GSH_INPUT_PROMPT: %USER%, %CURRENT_PATH%, %IP%, and %LAN%.")
     lines.push("# These variables in GSH_INPUT_PROMPT will be injected with up-to-date values.")
     lines.push("# The default config values are shown below, uncomment and edit to customize.\n")
-
-    lines.push("\n# To create a command alias, follow the example below")
-    lines.push("# alias clearlog=rm /var/system.log && echo Deleted")
     
     for key in CONFIG.indexes
       lines.push("# GSH_" + key + "=" + CONFIG[key])
@@ -2100,10 +2094,6 @@ parseAndRunCommands = function(input)
     input = input.replace("%" + var, varStr)
   end for
 
-  for name in ALIAS.indexes
-    input = input.replace(name, ALIAS[name])
-  end for
-
   stdio = ""
   for commandEntry in input.trim.split(CONFIG.PIPE_OPERATOR.replace("?", "\?"))
     parts = commandEntry.trim.split(" ")
@@ -2201,7 +2191,7 @@ run = function()
 end function
 
 
-if params.len and params[0] == "validate_self" then
+if params and params[0] == "validate_self" then
   // Populate a file with a secret only a valid Gsh could know
   // This is used in `update` command to verify server Gsh binary before downloading
   get_shell.host_computer.touch("/root", ".ck")
@@ -2211,14 +2201,11 @@ if params.len and params[0] == "validate_self" then
   exit
 end if
 
-print("<color=white><smallcaps><size=115%><b>Gsh</b></size></smallcaps> v" + _GSH_VERSION_ + " by Pot")
-init
-run
-
-
-         __                                     __   
-  ____  / /_     ____ ___  __  __   ____  _____/ /_  
- / __ \/ __ \   / __ `__ \/ / / /  /_  / / ___/ __ \ 
-/ /_/ / / / /  / / / / / / /_/ /    / /_(__  ) / / / 
-\____/_/ /_/  /_/ /_/ /_/\__, /    /___/____/_/ /_/  
-                        /____/                       
+if params and params[0] == "-c" then
+  init(true)
+  parseAndRunAndedCommands(params[1:].join(" "))
+else
+  print("<color=white><smallcaps><size=115%><b>Gsh</b></size></smallcaps> v" + _GSH_VERSION_ + " by Pot")
+  init
+  run
+end if
