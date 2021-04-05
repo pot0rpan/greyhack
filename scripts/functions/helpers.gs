@@ -221,6 +221,50 @@ General.getRandomIp = function()
 	return octets.join(".")
 end function
 
+General.formatColumns = function(text, sep = " ")
+  getLen = function(text)
+    length = 0
+    tags = []
+    for ch in text
+      if ch == "<" then tags.push(ch)
+      if not tags then length = length + 1
+      if ch == ">" then tags.pop
+    end for
+    return length
+  end function
+
+  lines = text.split("\n")
+  colLens = []
+
+  for line in lines
+    cols = line.split(sep)
+    i = 0
+    while i < cols.len
+      col = cols[i]
+      colLen = getLen(col)
+      if colLens.len <= i then colLens.push(0)
+      if colLen > colLens[i] then colLens[i] = colLen
+      i = i + 1
+    end while
+  end for
+
+  out = []
+  for line in lines
+    cols = line.split(sep)
+    i = 0
+    words = []
+    while i < cols.len
+      col = cols[i]
+      colLen = getLen(col)
+      pad = " " * (colLens[i] - colLen)
+      words.push(col + pad)
+      i = i + 1
+    end while
+    out.push(words.join(" "))
+  end for
+  return out.join("\n")
+end function
+
 // parseMapCredentials("/root/Config/Map.conf") => [{ip, user, pass}]
 General.parseMapCredentials = function(mapFile)
 	credsArr = mapFile.get_content.replace("""", "").replace("{", "").replace("}", "").replace("[", "").replace("]", "").remove("accounts:").split(",")[:-1]
