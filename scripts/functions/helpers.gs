@@ -284,7 +284,7 @@ General.parseMapCredentials = function(mapFile)
 end function
 
 General.loadLibrary = function(libName)
-	paths = [CURRENT_PATH, "/home/guest", "/lib"]
+	paths = [current_path, "/home/guest", "/lib"]
 	for p in paths
 		lib = include_lib(p + "/" + libName)
 		if lib then return lib
