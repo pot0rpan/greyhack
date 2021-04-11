@@ -201,6 +201,8 @@ PotDB.insertOne = function(obj)
 
   // Create new file (highestNum + 1) if smallest is over MAX_FILE_CHARS
   if writeFile.get_content.len > self.MAX_FILE_CHARS then
+    if dbFiles.len >= 250 then exit("error: database directory full")
+
     nextFileName = (highestNum + 1) + ".pdb"
     self.comp.touch(dbDir.path, nextFileName)
     writeFile = self.comp.File(dbDir.path + "/" + nextFileName)
