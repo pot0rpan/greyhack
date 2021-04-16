@@ -233,7 +233,8 @@ General.formatColumns = function(text, sep = " ")
     return length
   end function
 
-  lines = text.split("\n")
+  newLine = char(10)
+  lines = text.split(newLine)
   colLens = []
 
   for line in lines
@@ -262,7 +263,7 @@ General.formatColumns = function(text, sep = " ")
     end while
     out.push(words.join(" "))
   end for
-  return out.join("\n")
+  return out.join(newLine)
 end function
 
 // parseMapCredentials("/root/Config/Map.conf") => [{ip, user, pass}]
@@ -317,7 +318,36 @@ General.scanMetaLib = function(metaLib)
   return vulns
 end function
 
-General.ternary = function(condition, trueValue, falseValue)
-  if condition then return trueValue
-  return falseValue
+// @param {any} condition Value to check truthiness of
+// @param {[any, any?]} trueExp Tuple of value and optional accessor key
+// @param {[any, any?]} falseExp Tuple of value and optional accessor key
+General.ternary = function(condition, trueExp, falseExp)
+  if condition then
+    if trueExp.len == 2 then return trueExp[0][trueExp[1]]
+    return trueExp[0]
+  end if
+  if falseExp.len == 2 then return falseExp[0][falseExp[1]]
+  return falseExp[0]
 end function
+// list = [1, 2, 3]
+// ternary(list.len, [list, 0], ["list too short"]) => 1
+// list = []
+// ternary(list.len, [list, 0], ["list too short"]) => "list too short"
+
+// @param {string[]} paths List of path parts to join
+General.pathJoin = function(paths)
+  path = []
+
+  for parts in paths
+    for part in parts.split("/")
+      if part then path.push(part)
+    end for
+  end for
+
+  path = path.join("/")
+  if paths[0][0] == "/" then path = "/" + path
+  return path
+end function
+// pathJoin(["/root/Desktop/", "/dir/file.txt"]) => "/root/Desktop/dir/file.txt"
+// pathJoin(["/root", "Desktop", "dir", "file.txt"]) => "/root/Desktop/dir/file.txt"
+// pathJoin(["root", "Desktop", "dir", "file.txt"]) => "root/Desktop/dir/file.txt"
