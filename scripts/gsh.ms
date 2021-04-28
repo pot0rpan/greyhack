@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "2.2.0"
+_GSH_VERSION_ = "2.3.0"
 
 SERVER_IP = "215.29.222.227"
 SERVER_USER = "root"
@@ -91,6 +91,7 @@ MAN.base64 = { "u": "base64 [-d] <string>", "d": "encode and decode strings", "e
 MAN.which = { "u": "which <command>", "d": "locate a command", "e": "which ls" }
 MAN["null"] = { "u": "<stdin> | null", "d": "discard standard output", "e": "nmap 1.1.1.1 | tee nmap.txt | null" }
 MAN.update = { "d": "check for and download Gsh updates" }
+MAN.scp = { "u": "scp [-p PORT] <source> <destination>", "d": "secure copy (remote file copy program)", "e": "scp root@1.1.1.1:/etc/passwd /root\nscp /etc/passwd root@1.1.1.1:/root\nscp -p 2222 /etc/passwd root@1.1.1.1:/root" }
 MAN.changelog = { "d": "show latest changes to Gsh" }
 MAN.man = { "u": "man [-l]\nman <command>", "d": "view Gsh manual, list all commands, or view specific command manual", "e": "man\nman -l\nman cat" }
 
@@ -1827,6 +1828,62 @@ command["update"] = function(_)
   return "Gsh already up to date"
 end function
 
+command["scp"] = function(args)
+  if args.len != 2 and args.len != 4 then return usageFor("scp")
+  port = 22
+
+  if args.indexOf("-p") != null then
+    ix = args.indexOf("-p")
+    if ix == args.len - 1 then return usageFor("scp")
+    args.remove(ix)
+    port = args[ix].to_int
+    if typeof(port) != "number" then return usageFor("scp")
+    args.remove(ix)
+    if args.len != 2 then return usageFor("scp")
+  end if
+
+  from = args[0]
+  to = args[1]
+  mode = "upload"
+  remoteUser = null
+  remoteIp = null
+  sourcePath = null
+  destPath = null
+
+  if from.indexOf("@") and from.indexOf(":") then
+    remoteUser = from.split("@")[0]
+    remoteIp = from.split("@")[1].split(":")[0]
+    sourcePath = from.split(":")[1]
+    destPath = fixRelativePath(to)
+    mode = "download"
+  else if to.indexOf("@") and to.indexOf(":") then
+    remoteUser = to.split("@")[0]
+    remoteIp = to.split("@")[1].split(":")[0]
+    destPath = to.split(":")[1]
+    sourcePath = fixRelativePath(from)
+  else
+    return usageFor("scp")
+  end if
+
+  if not is_valid_ip(remoteIp) or not get_router(remoteIp) then return "scp: destination host unreachable"
+  
+  remotePass = user_input(remoteUser + "@" + remoteIp + "'s password: ", 1)
+
+  remoteShell = HOST_SHELL.connect_service(remoteIp, port, remoteUser, remotePass, "ssh")
+  if not remoteShell then return "scp: can't connect, please try again."
+
+  // Copy the file
+  res = null
+  if mode == "download" then
+    res = remoteShell.scp(sourcePath, destPath, HOST_SHELL)
+  else
+    res = HOST_SHELL.scp(sourcePath, destPath, remoteShell)
+  end if
+
+  if typeof(res) == "string" then return "scp: " + res
+  return ""
+end function
+
 command["changelog"] = function(_)
   lines = []
   lines.push("v2.1.0")
@@ -1843,6 +1900,9 @@ command["changelog"] = function(_)
   
   lines.push("\nv2.2.0")
   lines.push("<b></b> • Added -c option to run single commands, see `man` for info")
+
+  lines.push("\nv2.3.0")
+  lines.push("<b></b> • Added scp command")
   return lines.join("\n")
 end function
 
