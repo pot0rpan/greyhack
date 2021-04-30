@@ -112,6 +112,7 @@ end function
 
 // [user, pass]
 COMMANDS.mine = function(args)
+  verifyUserMachine()
   WAIT_INTERVAL = 10
   username = login(args)
   numMining = -1
