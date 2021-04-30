@@ -10,6 +10,7 @@ CRYPTO = null
 VALID_HASH = "decipherable_hash"
 PASS_SALT = "salt"
 SHOP_KEY_SALT = "shop_key_salt"
+COMPUTER_COLOR_SALT = "color_salt"
 
 COMMANDS = {}
 
@@ -19,6 +20,9 @@ COMMANDS.register = function(_)
 
   // Get name from user
   name = user_input("Name: ")
+
+  // Lock down allowed chars
+  if not isAlphaNumeric(name) then exit("Name must be alphanumeric")
 
   // Verify name not taken
   users = readUserDb()
@@ -44,12 +48,12 @@ COMMANDS.login = function(args)
 
   user = users[name]
 
-  print("Secret shop key: " + generateShopKey(name, user.pass))
+  print("Secret shop key: " + generateShopKey(name))
   print("Current balance: " + user.balance)
   print("Last transaction: " + user.lastTransaction)
 end function
 
-// [payee, pass, seller, price]
+// [payee, pass, seller, price[, info:random:shop:md5(shopkey+seller+price+info+random+shop)]]
 COMMANDS.transfer = function(args)
   // Login source account
   payee = login(args)
@@ -62,7 +66,8 @@ COMMANDS.transfer = function(args)
 
   // Get amount and verify user has high enough balance
   amount = args.pull
-  if not amount then amount = user_input("Amount to send: ").to_int
+  if not amount then amount = user_input("Amount to send: ")
+  amount = amount.to_int
   if typeof(amount) != "number" or amount < 0 then exit("Invalid transfer amount")
   if amount > users[payee].balance then exit("Insufficient balance")
 
@@ -74,7 +79,7 @@ COMMANDS.transfer = function(args)
   oldPayeeEntry = [payee, pUser.pass, pUser.balance, pUser.lastTransaction].join(DB_COL_SPLIT)
   newPayeeEntry = [payee, pUser.pass, pUser.balance - amount, amount * -1].join(DB_COL_SPLIT)
   oldSellerEntry = [seller, sUser.pass, sUser.balance, sUser.lastTransaction].join(DB_COL_SPLIT)
-  newSellerEntry = [seller, sUser.pass, sUser.balance + amount, sUser.lastTransaction].join(DB_COL_SPLIT)
+  newSellerEntry = [seller, sUser.pass, sUser.balance + amount, amount].join(DB_COL_SPLIT)
 
   userDbFile.set_content(userDbFile.get_content.replace(oldPayeeEntry, newPayeeEntry))
   userDbFile.set_content(userDbFile.get_content.replace(oldSellerEntry, newSellerEntry))
@@ -82,7 +87,24 @@ COMMANDS.transfer = function(args)
   print("Transfer complete")
   print("Current balance: " + (pUser.balance - amount))
 
-  // TODO: If more args, return to calling script
+  // If more args, validate and return to calling script
+  if not args then return
+  extra = args.pull
+
+  extra = extra.split(":")
+  if extra.len != 4 then return
+  info = extra.pull
+  random = extra.pull
+  shop = extra.pull
+  key = extra.pull
+
+  // Verify key matches
+  if key != md5(generateShopKey(shop) + seller + amount + info + random + shop) then exit("Security values do not match")
+
+  // Call launch_path script with args
+  //[taker]+[money]+[info]+[random]+[owner]+[key]
+  hash = md5(seller + amount + info + random + shop + generateShopKey(shop))
+  exit(get_shell.launch(launch_path, [seller, amount, info, random, shop, hash].join(" ")))
 end function
 
 // [user, pass]
@@ -243,11 +265,34 @@ end function
 
 exitUsage = function()
   print("PTC [action]")
-  exit("Actions: register, login, mine, transfer")
+  exit("Actions: [register] [login] [mine] [transfer]")
 end function
 
-generateShopKey = function(name, pass)
-  return md5(SHOP_KEY_SALT + name + pass)
+generateShopKey = function(name)
+  userDb = readUserDb()
+  if not userDb.hasIndex(name) then exit("User not found: " + name)
+  return md5(SHOP_KEY_SALT + name + userDb[name].pass)
+end function
+
+generateComputerColor = function()
+  hash = md5(COMPUTER_COLOR_SALT + get_router.public_ip)
+  return hash[:6]
+end function
+
+isAlphaNumeric = function(text)
+  for char in text.values
+    num = code(char)
+    if num < 48 then return false
+    if num > 57 and num < 65 then return false
+    if num > 90 and num < 97 then return false
+    if num > 122 then return false
+  end for
+  return true
+end function
+
+addSign = function(num)
+  if num > 0 then return "+" + num
+  return num
 end function
 
 verifyUserMachine = function()
@@ -309,14 +354,15 @@ login = function(args)
   showVerification = false
 
   // Get username if not provided
-  if not name then name = user_input("Username: ")
+  if not name or name == "user_input_name" then name = user_input("Username: ")
   if not users.hasIndex(name) then exit("Invalid username")
 
   // Get pass and show verification if not provided
-  if not pass then
-    print("Verifying authenticity of PTC by your computer's color: ####")
+  if not pass or pass == "user_input_pass" then
+    color = "#" + generateComputerColor()
+    print("Verifying authenticity of PTC by your computer's color: <mark=" + color + "><color=" + color + ">#####")
     print("Current balance: " + users[name].balance)
-    print("Last transaction: " + users[name].lastTransaction)
+    print("Last transaction: " + addSign(users[name].lastTransaction))
     pass = user_input("Password: ", true)
   end if
 
@@ -351,13 +397,14 @@ end function
 
 
 if not params then exitUsage()
+debug("PTC params: " + params)
 initialize()
 
 action = params.pull
 
 if COMMANDS.hasIndex(action) then
   fn = @COMMANDS[action]
-  fn(params[0:]) // Clone params[] as handlers may modify
+  fn(params[0:]) // Clone params[] as handlers modify with pull()
 else
   exitUsage()
 end if
