@@ -12,6 +12,9 @@ PASS_SALT = "salt"
 SHOP_KEY_SALT = "shop_key_salt"
 COMPUTER_COLOR_SALT = "color_salt"
 
+BTC_USERNAME = "Pot"
+BTC_SHOP_KEY = "1234567890abcdefghijklmnopqrstuvwxyz"
+
 COMMANDS = {}
 
 // []
@@ -50,7 +53,7 @@ COMMANDS.login = function(args)
 
   print("Secret shop key: " + generateShopKey(name))
   print("Current balance: " + user.balance)
-  print("Last transaction: " + user.lastTransaction)
+  print("Last transaction: " + addSign(user.lastTransaction))
 end function
 
 // [payee, pass, seller, price[, info:random:shop:md5(shopkey+seller+price+info+random+shop)]]
@@ -259,13 +262,48 @@ COMMANDS.mine = function(args)
   end while
 end function
 
+COMMANDS.purchase = function(args)
+  username = login(args)
+  print("Login success, ready to purchase PTC with BTC")
+  
+  amount = user_input("Amount: ").to_int
+  if amount < 1 then exit("Invalid amount")
+
+  // Launch BTC to transfer to BTC_USERNAME
+  Random = str(rnd()) //Creates a random string for added security, you can use other methods to create this string but it needs to be at least 15 characters long
+	if not get_shell.host_computer.File(home_dir+"/BTC") then exit(home_dir+"/BTC missing. Download the BTC client from the official BTC website") //Checks if the BTC client can be found on the computer
+	//BTC: [action] [payee] [pass] [seller] [price] [info:random:shop:md5(key+seller+price+info+random+shop)]
+	//Launches the BTC with the information needed for a transaction
+	exit(get_shell.launch(home_dir+"/BTC", "transfer client_user_input_username client_user_input_password "+BTC_USERNAME+" "+amount+" "+username+":"+Random+":"+BTC_USERNAME+":"+md5(BTC_SHOP_KEY+BTC_USERNAME+amount+username+Random+BTC_USERNAME)))
+end function
+
+COMMANDS.complete_purchase = function(args)
+  if args.len != 6 then exitUsage()
+  if args[5] != md5(args[0] + args[1] + args[2] + args[3] + args[4] + BTC_SHOP_KEY) then exit("Security values do not match")
+
+  amount = args[1].to_int
+  username = args[2]
+
+  // Add amount to user's balance
+  users = readUserDb()
+  user = users[username]
+  userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
+
+  oldEntry = [username, user.pass, user.balance, user.lastTransaction].join(DB_COL_SPLIT)
+  newEntry = [username, user.pass, user.balance + amount, amount].join(DB_COL_SPLIT)
+
+  userDbFile.set_content(userDbFile.get_content.replace(oldEntry, newEntry))
+  print("Purchase complete")
+  print("Current balance: " + (user.balance + amount))
+end function
+
 debug = function(text)
   if DEBUG then print("<color=orange>" + text)
 end function
 
 exitUsage = function()
   print("PTC [action]")
-  exit("Actions: [register] [login] [mine] [transfer]")
+  exit("Actions: [register] [login] [mine] [transfer] [purchase]")
 end function
 
 generateShopKey = function(name)
@@ -404,7 +442,10 @@ action = params.pull
 
 if COMMANDS.hasIndex(action) then
   fn = @COMMANDS[action]
-  fn(params[0:]) // Clone params[] as handlers modify with pull()
+  fn(params)
+else if params.len == 5 then
+  // Try continuing BTC-PTC purchase, action isn't actually action in this case
+  COMMANDS.complete_purchase([action] + params)
 else
   exitUsage()
 end if
