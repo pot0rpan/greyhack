@@ -1,13 +1,16 @@
-DEBUG = true
+DEBUG = false
+VERSION = "0.1.0"
 
 USER_DB_PATH = "/etc/users.db"
 MINING_DB_PATH = "/etc/mining.db"
 DB_COL_SPLIT = "::"
 DB_ROW_SPLIT = char(10)
 
+SERVER_IP = "67.41.99.146"
+SERVER_PASS_BASE = "SfMQ8VYHyWlvEh2bnza5FCsLPrwoJ96kX4upK0xqtci+BNmOIdD-1GR73TjAgZUe"
+SERVER_HMAC_SECRET = "eMVyv2zFLw9XpxcBODG3AUf8Hl"
 SERVER_SHELL = null
 CRYPTO = null
-VALID_HASH = "decipherable_hash"
 PASS_SALT = "salt"
 SHOP_KEY_SALT = "shop_key_salt"
 COMPUTER_COLOR_SALT = "color_salt"
@@ -21,37 +24,46 @@ COMMANDS = {}
 COMMANDS.register = function(_)
   if not verifyUserMachine() then exit("Can only register on home computer")
 
-  // Get name from user
+  // Get valid name from user
   name = user_input("Name: ")
-
-  // Lock down allowed chars
   if not isAlphaNumeric(name) then exit("Name must be alphanumeric")
-
-  // Verify name not taken
   users = readUserDb()
   if users.hasIndex(name) then exit("Name already taken")
 
-  // Get password from user
+  // Get password from user and hash it
   pass = user_input("Password: ", true)
   verifyPass = user_input("Verify password: ", true)
   if pass != verifyPass then exit("Passwords do not match")
-
   hashedPass = md5(PASS_SALT + pass)
 
   // Insert user into db
   entry = [name, hashedPass, 0, 0].join(DB_COL_SPLIT)
   db = SERVER_SHELL.host_computer.File(USER_DB_PATH)
   db.set_content(db.get_content + "\n" + entry)
+  print("Account created")
+end function
+
+COMMANDS.delete = function(args)
+  user = login(args)
+  print("Ready to delete account")
+  print("<color=red>THIS ACTION CANNOT BE UNDONE")
+  if user_input("Press Enter to confirm") != "" then exit("Account deletion aborted")
+
+  userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
+  lines = userDbFile.get_content.split(DB_ROW_SPLIT)
+  ix = lines.indexOf([user.name, user.pass, user.balance, user.lastTransaction].join(DB_COL_SPLIT))
+  if ix != null then
+    lines.remove(ix)
+    userDbFile.set_content(lines.join(DB_ROW_SPLIT))
+  end if
+  print("Account deleted")
 end function
 
 // [user, pass]
 COMMANDS.login = function(args)
-  name = login(args)
-  users = readUserDb()
+  user = login(args)
 
-  user = users[name]
-
-  print("Secret shop key: " + generateShopKey(name))
+  print("Secret shop key: " + generateShopKey(user.name))
   print("Current balance: " + user.balance)
   print("Last transaction: " + addSign(user.lastTransaction))
 end function
@@ -59,7 +71,8 @@ end function
 // [payee, pass, seller, price[, info:random:shop:md5(shopkey+seller+price+info+random+shop)]]
 COMMANDS.transfer = function(args)
   // Login source account
-  payee = login(args)
+  pUser = login(args)
+  payee = user.name
   users = readUserDb()
 
   // Get destination account from user and verify it exists
@@ -76,7 +89,6 @@ COMMANDS.transfer = function(args)
 
   // Perform transfer
   userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
-  pUser = users[payee]
   sUser = users[seller]
   // name:pass:balance:last_transaction
   oldPayeeEntry = [payee, pUser.pass, pUser.balance, pUser.lastTransaction].join(DB_COL_SPLIT)
@@ -106,20 +118,22 @@ COMMANDS.transfer = function(args)
 
   // Call launch_path script with args
   //[taker]+[money]+[info]+[random]+[owner]+[key]
+  print("Transfer complete, returning to program")
+  wait(1)
   hash = md5(seller + amount + info + random + shop + generateShopKey(shop))
   exit(get_shell.launch(launch_path, [seller, amount, info, random, shop, hash].join(" ")))
 end function
 
 // [user, pass]
 COMMANDS.mine = function(args)
-  verifyUserMachine()
+  if not verifyUserMachine() then exit("Can only mine on home computer")
   WAIT_INTERVAL = 10
-  username = login(args)
+  username = login(args).name
   numMining = -1
   waitSeconds = -1
   waitStart = time
 
-  print("Mining rates change depending on how many are mining")
+  print("Mining rates depend on the number of miners")
   user_input("Press Enter to start mining")
 
   while true
@@ -141,6 +155,7 @@ COMMANDS.mine = function(args)
     debug("waitStart: " + waitStart)
     debug("current time: " + time)
 
+    print("User: " + username)
     print("Current balance: " + readUserDb()[username].balance)
     print("People mining: " + numMiningStr)
     print("Time remaining: " + timeRemaining + " seconds\n")
@@ -239,7 +254,7 @@ COMMANDS.mine = function(args)
         print("Deciphering for 3s...")
         wait(3)
       else
-        CRYPTO.decipher(VALID_HASH)
+        CRYPTO.decipher("anything")
       end if
       
       // Update entry in users.db
@@ -264,10 +279,12 @@ COMMANDS.mine = function(args)
 end function
 
 COMMANDS.purchase = function(args)
-  username = login(args)
+  username = login(args).name
   print("Login success, ready to purchase PTC with BTC")
+  print("Note: This is a one way transaction, PTC to BTC is not supported")
+  print("Current rate: 1BTC = 1PTC")
   
-  amount = user_input("Amount: ").to_int
+  amount = user_input("Amount to purchase: ").to_int
   if amount < 1 then exit("Invalid amount")
 
   // Launch BTC to transfer to BTC_USERNAME
@@ -275,6 +292,7 @@ COMMANDS.purchase = function(args)
 	if not get_shell.host_computer.File(home_dir+"/BTC") then exit(home_dir+"/BTC missing. Download the BTC client from the official BTC website") //Checks if the BTC client can be found on the computer
 	//BTC: [action] [payee] [pass] [seller] [price] [info:random:shop:md5(key+seller+price+info+random+shop)]
 	//Launches the BTC with the information needed for a transaction
+  print("Launching BTC")
 	exit(get_shell.launch(home_dir+"/BTC", "transfer client_user_input_username client_user_input_password "+BTC_USERNAME+" "+amount+" "+username+":"+Random+":"+BTC_USERNAME+":"+md5(BTC_SHOP_KEY+BTC_USERNAME+amount+username+Random+BTC_USERNAME)))
 end function
 
@@ -399,21 +417,53 @@ login = function(args)
   // Get pass and show verification if not provided
   if not pass or pass == "user_input_pass" then
     color = "#" + generateComputerColor()
-    print("Verifying authenticity of PTC by your computer's color: <mark=" + color + "><color=" + color + ">#####")
+    print("Verifying authenticity of PTC by your computer's color: <mark=" + color + "><color=" + color + ">######")
     print("Current balance: " + users[name].balance)
     print("Last transaction: " + addSign(users[name].lastTransaction))
     pass = user_input("Password: ", true)
   end if
 
   // Verify hash matches
-  if users[name].pass != md5(PASS_SALT + pass) then exit("Invalid credentials")
+  hashedPass = md5(PASS_SALT + pass)
+  user = users[name]
+  if user.pass != hashedPass then exit("Invalid password")
 
-  return name
+  // Add name to obj
+  user.name = name
+  return user
 end function
 
 connectToServer = function()
-  globals.SERVER_SHELL = get_shell
-  if not SERVER_SHELL then exit("Could not connect to server")
+  hmac = function(input)
+    alph = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    chars = input.values
+    hash = ""
+    i = current_date.split(" ")[1].split(":")[1].to_int
+    ii = 0
+    for _ in range(0, 31)
+      if i >= alph.len then i = 0
+      if ii >= chars.len then ii = 0
+      hash = hash + alph[(i * code(chars[ii])) % alph.len]
+      i = i + 1
+      ii = ii + 1
+    end for
+    return hash
+  end function
+
+  connect = function()
+    password = SERVER_PASS_BASE + hmac(current_date + SERVER_HMAC_SECRET)
+    return get_shell.connect_service(SERVER_IP, 22, "root", password)
+  end function
+  
+  print("Connecting to server")
+  // Retry 1 time if first connection fails (due to OTP SSH encryption)
+  server = connect()
+  if not server then
+    server = connect()
+    if not server then exit("Could not connect to server")
+  end if
+
+  globals.SERVER_SHELL = server
 
   SERVER_SHELL.host_computer.touch(parent_path(USER_DB_PATH), USER_DB_PATH.split("/")[-1])
   SERVER_SHELL.host_computer.touch(parent_path(MINING_DB_PATH), MINING_DB_PATH.split("/")[-1])
@@ -427,9 +477,11 @@ doIntegrityChecks = function()
 end function
 
 initialize = function()
-  globals.CRYPTO = include_lib(current_path + "/crypto.so")
-  if not CRYPTO then globals.CRYPTO = include_lib("/lib/crypto.so")
-  if not CRYPTO then exit("Crypto.so not found in /lib or current path")
+  if params[0] == "mine" then
+    globals.CRYPTO = include_lib(current_path + "/crypto.so")
+    if not CRYPTO then globals.CRYPTO = include_lib("/lib/crypto.so")
+    if not CRYPTO then exit("Crypto.so not found in /lib or current path")
+  end if
   doIntegrityChecks()
   connectToServer()
 end function
@@ -437,6 +489,7 @@ end function
 
 if not params then exitUsage()
 debug("PTC params: " + params)
+if ["-v", "--version"].indexOf(params[0]) != null then exit("v" + VERSION)
 initialize()
 
 action = params.pull
@@ -446,6 +499,7 @@ if COMMANDS.hasIndex(action) then
   fn(params)
 else if params.len == 5 then
   // Try continuing BTC-PTC purchase, action isn't actually action in this case
+  // [action] [payee] [pass] [seller] [price] [info:random:shop:md5(key+seller+price+info+random+shop)]
   COMMANDS.complete_purchase([action] + params)
 else
   exitUsage()
