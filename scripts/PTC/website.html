@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<title>PTC OFFICIAL SITE</title>
+
+<style>
+  * {
+    box-sizing: inherit;
+  }
+  html {
+    background-color: #333;
+    height: 100%;
+    box-sizing: border-box;
+  }
+  body {
+    color: whitesmoke;
+    font: 20px Helvetica, sans-serif;
+    padding: 0;
+    text-align: center;
+  }
+  article {
+    width: 800px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 40px;
+    display: block;
+    margin: 2rem 0 1rem 0;
+  }
+  button {
+    background-color: #222;
+    color: inherit;
+  }
+  header button {
+    padding: 1rem 1.5rem;
+    font-size: inherit;
+    margin: 0 4px;
+  }
+  #description > p {
+    max-width: 600px;
+    margin: 0 auto 1rem auto;
+  }
+  form {
+    margin: 0 auto;
+    margin-top: 0.5rem;
+    border: 1px solid #222;
+    border-radius: 4px;
+    padding: 2rem;
+    width: 400px;
+  }
+  form > div {
+    padding-top: 1rem;
+    text-align: left;
+    width: 300px;
+    margin: 0 auto;
+    font-size: 1.1rem;
+  }
+  button,
+  input {
+    border-radius: 4px;
+  }
+  label,
+  input {
+    width: 100%;
+    margin: 10px 0;
+    font-size: inherit;
+  }
+  input {
+    display: block;
+    padding: 0.5rem;
+    height: 2.6rem;
+  }
+  label {
+    font-size: inherit;
+  }
+  form button {
+    padding: 0.5rem;
+    float: right;
+    font-size: inherit;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+  }
+  #userInfo {
+    display: inline-block;
+    margin-left: 1rem;
+    font-size: 0.9rem;
+  }
+  #userInfo p {
+    margin: 0.25rem 0;
+    overflow: hidden;
+    max-width: 100%;
+  }
+  #total {
+    font-weight: bold;
+  }
+</style>
+
+<article>
+  <header>
+    <button type="button" class="btn btn-primary" id="LoginBank">BANK</button>
+    <button class="btn btn-primary" id="HackShopTools">DOWNLOAD</button>
+    <button class="btn btn-primary" id="RegisterMail">MAIL</button>
+    <h1>Pot's Coins</h1>
+  </header>
+
+  <div id="description">
+    <p>
+      PTC is an alternative coin to BTC. It uses the same familiar API and&nbsp;
+      PTCs can either be purchased with BTC or mined through the PTC client.
+    </p>
+  </div>
+
+  <form>
+    <h2>Login to your account</h2>
+    <div>
+      <label for="username">Username:</label>
+      <div>
+        <input type="text" id="username" />
+        <button id="login">Login</button>
+
+        <div id="userInfo">
+          <p id="balance"></p>
+          <p id="lastTransaction"></p>
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <p>Current coin total: <span id="total"></span></p>
+</article>
+
+<script>
+  //INSERT-START
+  const userDb = 'user::pass::bal::last::email|Pot::pass::10::-1::email';
+  //INSERT-END
+
+  // Populate users object and get total PTC
+  const users = {};
+  const lines = userDb.split('|');
+  let total = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const cols = line.split('::');
+    if (cols.length !== 5) continue;
+    const balance = parseInt(cols[2]);
+    total += balance;
+
+    users[cols[0]] = {
+      balance: balance,
+      lastTransaction: parseInt(cols[3]),
+    };
+  }
+
+  // Setup listener to handle logging in
+  const loginBtn = document.getElementById('login');
+  loginBtn.addEventListener('click', showLoginDetails);
+
+  // Populate total coins
+  document.getElementById('total').innerText = total;
+
+  function showLoginDetails() {
+    const input = document.getElementById('username');
+    const outputBalance = document.getElementById('balance');
+    const outputLastTransaction = document.getElementById('lastTransaction');
+
+    const username = input.value;
+    const userData = users[username];
+    if (userData) {
+      outputBalance.innerText = 'Current balance: ' + userData.balance;
+      outputLastTransaction.innerText =
+        'Last transaction: ' + addSign(userData.lastTransaction);
+    } else {
+      outputBalance.innerText = 'User not found';
+      outputLastTransaction.innerText = '';
+    }
+    input.value = '';
+  }
+
+  function addSign(num) {
+    if (num > 0) return '+' + num;
+    return num;
+  }
+</script>

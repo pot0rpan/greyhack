@@ -32,7 +32,8 @@ end function
 
 exitUsage = function()
   print("PTC [action]")
-  exit("Actions: [register] [login] [mine] [transfer] [purchase]")
+  print("Available actions:")
+  exit("[register] [login] [mine] [transfer] [purchase] [delete]")
 end function
 
 generateShopKey = function(name)
@@ -196,6 +197,24 @@ initialize = function()
   connectToServer()
 end function
 
+updateWebsite = function(userDbContent)
+  website = SERVER_SHELL.host_computer.File("/Public/htdocs/website.html")
+  userDbContent = userDbContent.replace(DB_ROW_SPLIT, "|") // single line string easier
+
+  websiteContent = website.get_content
+
+  // replace between INSERTSTART and INSERTEND
+  // //INSERT-START
+  // const userDb = 'user::pass::bal::last::email|Pot::pass::10::-1::email';
+  // //INSERT-END
+  START_BLOCK = "//INSERT-START"
+  END_BLOCK = "//INSERT-END"
+  before = websiteContent.split(START_BLOCK)[0]
+  after = websiteContent.split(END_BLOCK)[1]
+  usersString = "const userDb = '" + userDbContent + "';"
+  website.set_content(before + START_BLOCK + "\n" + usersString + "\n" + END_BLOCK + after)
+end function
+
 
 COMMANDS = {}
 
@@ -226,7 +245,9 @@ COMMANDS.register = function(_)
   // Insert user into db
   entry = [name, hashedPass, 0, 0, hashedEmail].join(DB_COL_SPLIT)
   db = SERVER_SHELL.host_computer.File(USER_DB_PATH)
-  db.set_content(db.get_content + DB_ROW_SPLIT + entry)
+  newContent = db.get_content + DB_ROW_SPLIT + entry
+  db.set_content(newContent)
+  updateWebsite(newContent)
   print("Account created")
 end function
 
@@ -241,7 +262,9 @@ COMMANDS.delete = function(args)
   ix = lines.indexOf([user.name, user.pass, user.balance, user.lastTransaction, user.email].join(DB_COL_SPLIT))
   if ix != null then
     lines.remove(ix)
-    userDbFile.set_content(lines.join(DB_ROW_SPLIT))
+    newContent = lines.join(DB_ROW_SPLIT)
+    userDbFile.set_content(newContent)
+    updateWebsite(newContent)
   end if
   print("Account deleted")
 end function
@@ -286,6 +309,7 @@ COMMANDS.transfer = function(args)
 
   userDbFile.set_content(userDbFile.get_content.replace(oldPayeeEntry, newPayeeEntry))
   userDbFile.set_content(userDbFile.get_content.replace(oldSellerEntry, newSellerEntry))
+  updateWebsite(userDbFile.get_content)
 
   print("Transfer complete")
   print("Current balance: " + (pUser.balance - amount))
@@ -455,7 +479,9 @@ COMMANDS.mine = function(args)
       if ix != null then
         userDbLines.remove(ix)
         userDbLines.push(newEntry)
-        userDb.set_content(userDbLines.join(DB_ROW_SPLIT))
+        newContent = userDbLines.join(DB_ROW_SPLIT)
+        userDb.set_content(newContent)
+        updateWebsite(newContent)
       end if
 
       print("+1 PTC")
@@ -498,7 +524,9 @@ COMMANDS.complete_purchase = function(args)
   oldEntry = [username, user.pass, user.balance, user.lastTransaction].join(DB_COL_SPLIT)
   newEntry = [username, user.pass, user.balance + amount, amount].join(DB_COL_SPLIT)
 
-  userDbFile.set_content(userDbFile.get_content.replace(oldEntry, newEntry))
+  newContent = userDbFile.get_content.replace(oldEntry, newEntry)
+  userDbFile.set_content(newContent)
+  updateWebsite(newContent)
   print("Purchase complete")
   print("Current balance: " + (user.balance + amount))
 end function
