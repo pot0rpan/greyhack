@@ -11,327 +11,23 @@ SERVER_PASS_BASE = "SfMQ8VYHyWlvEh2bnza5FCsLPrwoJ96kX4upK0xqtci+BNmOIdD-1GR73TjA
 SERVER_HMAC_SECRET = "eMVyv2zFLw9XpxcBODG3AUf8Hl"
 SERVER_SHELL = null
 CRYPTO = null
-PASS_SALT = "salt"
-SHOP_KEY_SALT = "shop_key_salt"
-COMPUTER_COLOR_SALT = "color_salt"
-EMAIL_SALT = "email_salt"
+PASS_SALT = "pass_s4lt"
+SHOP_KEY_SALT = "shop_key_s4lt"
+COMPUTER_COLOR_SALT = "color_s4lt"
+EMAIL_SALT = "email_s4lt"
 
 BTC_USERNAME = "Pot"
 BTC_SHOP_KEY = "1234567890abcdefghijklmnopqrstuvwxyz"
 
-COMMANDS = {}
-
-// []
-COMMANDS.register = function(_)
-  if not verifyUserMachine() then exit("Can only register on home computer")
-
-  // Get valid name from user
-  name = user_input("Name: ")
-  if not isAlphaNumeric(name) then exit("Name must be alphanumeric")
-  if name.len > 12 then exit("Name must be 12 characters or less")
-  users = readUserDb()
-  if users.hasIndex(name) then exit("Name already taken")
-
-  // Make sure email hash does not match any users
-  hashedEmail = md5(EMAIL_SALT + user_mail_address)
-  for user in users.values
-    if user.email == hashedEmail then exit("<color=red>Only 1 account per player allowed")
-  end for
-
-  // Get password from user and hash it
-  pass = user_input("Password: ", true)
-  verifyPass = user_input("Verify password: ", true)
-  if pass != verifyPass then exit("Passwords do not match")
-  hashedPass = md5(PASS_SALT + pass)
-
-  // Insert user into db
-  entry = [name, hashedPass, 0, 0, hashedEmail].join(DB_COL_SPLIT)
-  db = SERVER_SHELL.host_computer.File(USER_DB_PATH)
-  db.set_content(db.get_content + DB_ROW_SPLIT + entry)
-  print("Account created")
-end function
-
-COMMANDS.delete = function(args)
-  user = login(args)
-  print("Ready to delete account")
-  print("<color=red>THIS ACTION CANNOT BE UNDONE")
-  if user_input("Press Enter to confirm") != "" then exit("Account deletion aborted")
-
-  userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
-  lines = userDbFile.get_content.split(DB_ROW_SPLIT)
-  ix = lines.indexOf([user.name, user.pass, user.balance, user.lastTransaction, user.email].join(DB_COL_SPLIT))
-  if ix != null then
-    lines.remove(ix)
-    userDbFile.set_content(lines.join(DB_ROW_SPLIT))
-  end if
-  print("Account deleted")
-end function
-
-// [user, pass]
-COMMANDS.login = function(args)
-  user = login(args)
-
-  print("Current balance: " + user.balance)
-  print("Last transaction: " + addSign(user.lastTransaction))
-  print("Secret shop key: " + generateShopKey(user.name))
-end function
-
-// [payee, pass, seller, price[, info:random:shop:md5(shopkey+seller+price+info+random+shop)]]
-COMMANDS.transfer = function(args)
-  // Login source account
-  pUser = login(args)
-  payee = pUser.name
-  users = readUserDb()
-
-  // Get destination account from user and verify it exists
-  seller = args.pull
-  if not seller then seller = user_input("Who you are paying: ")
-  if not users.hasIndex(seller) then exit("Seller not found")
-
-  // Get amount and verify user has high enough balance
-  amount = args.pull
-  if not amount then amount = user_input("Amount to send: ")
-  amount = amount.to_int
-  if typeof(amount) != "number" or amount < 0 then exit("Invalid transfer amount")
-  if amount > users[payee].balance then exit("Insufficient balance")
-
-  // Perform transfer
-  userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
-  sUser = users[seller]
-  // name:pass:balance:last_transaction
-  oldPayeeEntry = [payee, pUser.pass, pUser.balance, pUser.lastTransaction, pUser.email].join(DB_COL_SPLIT)
-  newPayeeEntry = [payee, pUser.pass, pUser.balance - amount, amount * -1, pUser.email].join(DB_COL_SPLIT)
-  oldSellerEntry = [seller, sUser.pass, sUser.balance, sUser.lastTransaction, sUser.email].join(DB_COL_SPLIT)
-  newSellerEntry = [seller, sUser.pass, sUser.balance + amount, amount, sUser.email].join(DB_COL_SPLIT)
-
-  userDbFile.set_content(userDbFile.get_content.replace(oldPayeeEntry, newPayeeEntry))
-  userDbFile.set_content(userDbFile.get_content.replace(oldSellerEntry, newSellerEntry))
-
-  print("Transfer complete")
-  print("Current balance: " + (pUser.balance - amount))
-
-  // If more args, validate and return to calling script
-  if not args then return
-  extra = args.pull
-
-  extra = extra.split(":")
-  if extra.len != 4 then return
-  info = extra.pull
-  random = extra.pull
-  shop = extra.pull
-  key = extra.pull
-
-  // Verify key matches
-  if key != md5(generateShopKey(shop) + seller + amount + info + random + shop) then exit("Security values do not match")
-
-  // Call launch_path script with args
-  //[taker]+[money]+[info]+[random]+[owner]+[key]
-  print("Transfer complete, returning to program")
-  wait(1)
-  hash = md5(seller + amount + info + random + shop + generateShopKey(shop))
-  exit(get_shell.launch(launch_path, [seller, amount, info, random, shop, hash].join(" ")))
-end function
-
-// [user, pass]
-COMMANDS.mine = function(args)
-  if not verifyUserMachine() then exit("Can only mine on home computer")
-  WAIT_INTERVAL = 10
-  username = login(args).name
-  numMining = -1
-  waitSeconds = -1
-  waitStart = time
-
-  print("Mining rates depend on the number of miners")
-  user_input("Press Enter to start mining")
-
-  while true
-    numMiningStr = numMining
-    if numMiningStr < 0 then numMiningStr = "unknown"
-    timeRemaining = "unknown"
-    if waitSeconds > 0 then timeRemaining = waitSeconds - (time - waitStart)
-    if typeof(timeRemaining) == "string" then
-      // Do nothing
-    else if timeRemaining < 0 then
-      timeRemaining = 0
-    else
-      timeRemaining = ceil(timeRemaining)
-    end if
-    
-    if not DEBUG then clear_screen
-    debug("numMining: " + numMining)
-    debug("waitSeconds: " + waitSeconds)
-    debug("waitStart: " + waitStart)
-    debug("current time: " + time)
-
-    print("User: " + username)
-    print("Current balance: " + readUserDb()[username].balance)
-    print("People mining: " + numMiningStr)
-    print("Time remaining: " + timeRemaining + " seconds\n")
-
-    minWait = WAIT_INTERVAL
-    if typeof(timeRemaining) == "number" and timeRemaining < WAIT_INTERVAL then minWait = timeRemaining
-    wait(minWait)
-
-    machineIp = get_router.public_ip
-    miningDb = readMiningDb()
-    
-    // Remove old entries (now - time > WAIT_INTERVAL * 1.5)
-    for miner in miningDb
-      dbTime = getTime(miner.time)
-      currentTime = getTime(current_date)
-
-      if (currentTime - dbTime) > (WAIT_INTERVAL * 1.5) then
-        line = [miner.ip, miner.name, miner.time].join(DB_COL_SPLIT)
-        dbFile = SERVER_SHELL.host_computer.File(MINING_DB_PATH)
-        dbLines = dbFile.get_content.split(DB_ROW_SPLIT)
-        ix = dbLines.indexOf(line)
-        if ix != null then
-          dbLines.remove(ix)
-          dbFile.set_content(dbLines.join(DB_ROW_SPLIT))
-          debug("Removed old miner entry: " + miner)
-        end if
-      end if
-    end for
-
-    // Re-read mining db to update
-    miningDb = readMiningDb()
-    
-    // Verify user is only mining on this IP, and only 1 entry for this IP
-    count = 0
-    for miner in miningDb
-      if miner.name == username then
-        if miner.ip == machineIp then
-          count = count + 1
-        else
-          exit("Can only mine on 1 machine at a time")
-        end if
-        if count > 1 then exit("Can only run once per machine")
-      end if
-    end for
-
-    // Verify only 1 PTC is running on this machine
-    count = 0
-    for line in get_shell.host_computer.show_procs.split(char(10))
-      if line.split(" ")[-1] == program_path.split("/")[-1] then count = count + 1
-      if count > 1 then exit("PTC can only run once per machine")
-    end for
-
-    // Update mining.db entry for this machine if one exists
-    // At this point there _should_ only be 1 or 0 entries for this name
-    updated = false
-    for miner in miningDb
-      dbTime = getTime(miner.time)
-      currentTime = getTime(current_date)
-
-      if miner.name == username then
-        line = [miner.ip, miner.name, miner.time].join(DB_COL_SPLIT)
-        dbFile = SERVER_SHELL.host_computer.File(MINING_DB_PATH)
-        dbLines = dbFile.get_content.split(DB_ROW_SPLIT)
-        ix = dbLines.indexOf(line)
-        if ix != null then
-          dbLines.remove(ix)
-          dbLines.push([machineIp, username, current_date].join(DB_COL_SPLIT))
-          dbFile.set_content(dbLines.join(DB_ROW_SPLIT))
-          updated = true
-          debug("Updated mining.db entry")
-          break
-        end if
-      end if
-    end for
-
-    if not updated then
-      dbFile = SERVER_SHELL.host_computer.File(MINING_DB_PATH)
-      dbFile.set_content(dbFile.get_content + "\n" + [machineIp, username, current_date].join(DB_COL_SPLIT))
-      debug("Added mining.db entry")
-    end if
-
-
-    // Update mining rate values, resetting `waitStart` if changed
-    miningDb = readMiningDb()
-    newNumMining = miningDb.len
-    // If numMining had a valid value (not first loop),
-    // and it changed, and it increased, restart waitStart
-    if numMining > -1 and numMining != newNumMining and numMining > newNumMining then waitStart = time
-    numMining = newNumMining
-    waitSeconds = (numMining * 60)
-    
-    // If waited long enough, receive +1PTC
-    if waitSeconds - (time - waitStart) < 0 then
-      // Pretend to mine something
-      if DEBUG then
-        print("Deciphering for 3s...")
-        wait(3)
-      else
-        CRYPTO.decipher("anything")
-      end if
-      
-      // Update entry in users.db
-      user = readUserDb()[username]
-      oldEntry = [username, user.pass, user.balance, user.lastTransaction].join(DB_COL_SPLIT)
-      newEntry = [username, user.pass, user.balance + 1, 1].join(DB_COL_SPLIT)
-
-      userDb = SERVER_SHELL.host_computer.File(USER_DB_PATH)
-      userDbLines = userDb.get_content.split(DB_ROW_SPLIT)
-      ix = userDbLines.indexOf(oldEntry)
-      if ix != null then
-        userDbLines.remove(ix)
-        userDbLines.push(newEntry)
-        userDb.set_content(userDbLines.join(DB_ROW_SPLIT))
-      end if
-
-      print("+1 PTC")
-      wait(2)
-      waitStart = time
-    end if
-  end while
-end function
-
-COMMANDS.purchase = function(args)
-  username = login(args).name
-  print("Login success, ready to purchase PTC with BTC")
-  print("Note: This is a one way transaction, PTC to BTC is not supported")
-  print("Current rate: 1BTC = 1PTC")
-  
-  amount = user_input("Amount to purchase: ").to_int
-  if amount < 1 then exit("Invalid amount")
-
-  // Launch BTC to transfer to BTC_USERNAME
-  Random = str(rnd()) //Creates a random string for added security, you can use other methods to create this string but it needs to be at least 15 characters long
-	if not get_shell.host_computer.File(home_dir+"/BTC") then exit(home_dir+"/BTC missing. Download the BTC client from the official BTC website") //Checks if the BTC client can be found on the computer
-	//BTC: [action] [payee] [pass] [seller] [price] [info:random:shop:md5(key+seller+price+info+random+shop)]
-	//Launches the BTC with the information needed for a transaction
-  print("Launching BTC")
-	exit(get_shell.launch(home_dir+"/BTC", "transfer client_user_input_username client_user_input_password "+BTC_USERNAME+" "+amount+" "+username+":"+Random+":"+BTC_USERNAME+":"+md5(BTC_SHOP_KEY+BTC_USERNAME+amount+username+Random+BTC_USERNAME)))
-end function
-
-COMMANDS.complete_purchase = function(args)
-  if args.len != 6 then exitUsage()
-  if args[5] != md5(args[0] + args[1] + args[2] + args[3] + args[4] + BTC_SHOP_KEY) then exit("Security values do not match")
-
-  amount = args[1].to_int
-  username = args[2]
-
-  // Add amount to user's balance
-  users = readUserDb()
-  user = users[username]
-  userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
-
-  oldEntry = [username, user.pass, user.balance, user.lastTransaction].join(DB_COL_SPLIT)
-  newEntry = [username, user.pass, user.balance + amount, amount].join(DB_COL_SPLIT)
-
-  userDbFile.set_content(userDbFile.get_content.replace(oldEntry, newEntry))
-  print("Purchase complete")
-  print("Current balance: " + (user.balance + amount))
-end function
-
-COMMANDS.admin = function(_)
-  // if not DEBUG then return
-  user_input("Hit Enter to launch terminal")
-  SERVER_SHELL.start_terminal
-end function
 
 debug = function(text)
   if DEBUG then print("<color=orange>" + text)
+end function
+
+error = function(text, shouldExit = true)
+  text = "<color=red>" + text
+  if shouldExit then exit(text)
+  print(text)
 end function
 
 exitUsage = function()
@@ -341,7 +37,7 @@ end function
 
 generateShopKey = function(name)
   userDb = readUserDb()
-  if not userDb.hasIndex(name) then exit("User not found: " + name)
+  if not userDb.hasIndex(name) then error("User not found: " + name)
   return md5(SHOP_KEY_SALT + name + userDb[name].pass)
 end function
 
@@ -426,7 +122,7 @@ login = function(args)
 
   // Get username if not provided
   if not name or name == "user_input_name" then name = user_input("Username: ")
-  if not users.hasIndex(name) then exit("Invalid username")
+  if not users.hasIndex(name) then error("Invalid username")
 
   // Get pass and show verification if not provided
   if not pass or pass == "user_input_pass" then
@@ -440,7 +136,7 @@ login = function(args)
   // Verify hash matches
   hashedPass = md5(PASS_SALT + pass)
   user = users[name]
-  if user.pass != hashedPass then exit("Invalid password")
+  if user.pass != hashedPass then error("Invalid password")
 
   // Add name to obj
   user.name = name
@@ -474,7 +170,7 @@ connectToServer = function()
   server = connect()
   if not server then
     server = connect()
-    if not server then exit("Could not connect to server")
+    if not server then error("Could not connect to server")
   end if
 
   globals.SERVER_SHELL = server
@@ -494,10 +190,323 @@ initialize = function()
   if params[0] == "mine" then
     globals.CRYPTO = include_lib(current_path + "/crypto.so")
     if not CRYPTO then globals.CRYPTO = include_lib("/lib/crypto.so")
-    if not CRYPTO then exit("Crypto.so not found in /lib or current path")
+    if not CRYPTO then error("Crypto.so not found in /lib or current path")
   end if
   doIntegrityChecks()
   connectToServer()
+end function
+
+
+COMMANDS = {}
+
+// []
+COMMANDS.register = function(_)
+  if not verifyUserMachine() then error("Can only register on home computer")
+
+  // Make sure email hash does not match any users
+  users = readUserDb()
+  hashedEmail = md5(EMAIL_SALT + user_mail_address)
+  for user in users.values
+    if user.email == hashedEmail then error("Only 1 account per player allowed")
+  end for
+  
+  // Get valid name from user
+  name = user_input("Name: ")
+  if not isAlphaNumeric(name) then error("Name must be alphanumeric")
+  if name.len > 12 then error("Name must be 12 characters or less")
+  users = readUserDb() // Re-read, could change before user_input completes
+  if users.hasIndex(name) then error("Name already taken")
+
+  // Get password from user and hash it
+  pass = user_input("Password: ", true)
+  verifyPass = user_input("Verify password: ", true)
+  if pass != verifyPass then error("Passwords do not match")
+  hashedPass = md5(PASS_SALT + pass)
+
+  // Insert user into db
+  entry = [name, hashedPass, 0, 0, hashedEmail].join(DB_COL_SPLIT)
+  db = SERVER_SHELL.host_computer.File(USER_DB_PATH)
+  db.set_content(db.get_content + DB_ROW_SPLIT + entry)
+  print("Account created")
+end function
+
+COMMANDS.delete = function(args)
+  user = login(args)
+  print("Ready to delete account")
+  error("THIS ACTION CANNOT BE UNDONE", false)
+  if user_input("Press Enter to confirm") != "" then exit("Account deletion aborted")
+
+  userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
+  lines = userDbFile.get_content.split(DB_ROW_SPLIT)
+  ix = lines.indexOf([user.name, user.pass, user.balance, user.lastTransaction, user.email].join(DB_COL_SPLIT))
+  if ix != null then
+    lines.remove(ix)
+    userDbFile.set_content(lines.join(DB_ROW_SPLIT))
+  end if
+  print("Account deleted")
+end function
+
+// [user, pass]
+COMMANDS.login = function(args)
+  user = login(args)
+
+  print("Current balance: " + user.balance)
+  print("Last transaction: " + addSign(user.lastTransaction))
+  print("Secret shop key: " + generateShopKey(user.name))
+end function
+
+// [payee, pass, seller, price[, info:random:shop:md5(shopkey+seller+price+info+random+shop)]]
+COMMANDS.transfer = function(args)
+  // Login source account
+  pUser = login(args)
+  payee = pUser.name
+  users = readUserDb()
+
+  // Get destination account from user and verify it exists
+  seller = args.pull
+  if not seller then seller = user_input("Who you are paying: ")
+  if not users.hasIndex(seller) then error("Seller not found")
+  if payee == seller then error("You can't pay yourself")
+
+  // Get amount and verify user has high enough balance
+  amount = args.pull
+  if not amount then amount = user_input("Amount to send: ")
+  amount = amount.to_int
+  if typeof(amount) != "number" or amount < 0 then error("Invalid transfer amount")
+  if amount > users[payee].balance then error("Insufficient balance")
+
+  // Perform transfer
+  userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
+  sUser = users[seller]
+  // name:pass:balance:last_transaction
+  oldPayeeEntry = [payee, pUser.pass, pUser.balance, pUser.lastTransaction, pUser.email].join(DB_COL_SPLIT)
+  newPayeeEntry = [payee, pUser.pass, pUser.balance - amount, amount * -1, pUser.email].join(DB_COL_SPLIT)
+  oldSellerEntry = [seller, sUser.pass, sUser.balance, sUser.lastTransaction, sUser.email].join(DB_COL_SPLIT)
+  newSellerEntry = [seller, sUser.pass, sUser.balance + amount, amount, sUser.email].join(DB_COL_SPLIT)
+
+  userDbFile.set_content(userDbFile.get_content.replace(oldPayeeEntry, newPayeeEntry))
+  userDbFile.set_content(userDbFile.get_content.replace(oldSellerEntry, newSellerEntry))
+
+  print("Transfer complete")
+  print("Current balance: " + (pUser.balance - amount))
+
+  // If more args, validate and return to calling script
+  if not args then return
+  extra = args.pull
+
+  extra = extra.split(":")
+  if extra.len != 4 then return
+  info = extra.pull
+  random = extra.pull
+  shop = extra.pull
+  key = extra.pull
+
+  // Verify key matches
+  if key != md5(generateShopKey(shop) + seller + amount + info + random + shop) then error("Security values do not match")
+
+  // Call launch_path script with args
+  //[taker]+[money]+[info]+[random]+[owner]+[key]
+  print("Transfer complete, returning to program")
+  wait(1)
+  hash = md5(seller + amount + info + random + shop + generateShopKey(shop))
+  exit(get_shell.launch(launch_path, [seller, amount, info, random, shop, hash].join(" ")))
+end function
+
+// [user, pass]
+COMMANDS.mine = function(args)
+  if not verifyUserMachine() then error("Can only mine on home computer")
+  WAIT_INTERVAL = 10
+  username = login(args).name
+  numMining = -1
+  waitSeconds = -1
+  waitStart = time
+
+  print("Mining rates depend on the number of miners")
+  user_input("Press Enter to start mining")
+
+  while true
+    numMiningStr = numMining
+    if numMiningStr < 0 then numMiningStr = "unknown"
+    timeRemaining = "unknown"
+    if waitSeconds > 0 then timeRemaining = waitSeconds - (time - waitStart)
+    if typeof(timeRemaining) == "string" then
+      // Do nothing
+    else if timeRemaining < 0 then
+      timeRemaining = 0
+    else
+      timeRemaining = ceil(timeRemaining)
+    end if
+    
+    if not DEBUG then clear_screen
+    debug("numMining: " + numMining)
+    debug("waitSeconds: " + waitSeconds)
+    debug("waitStart: " + waitStart)
+    debug("current time: " + time)
+
+    print("User: " + username)
+    print("Current balance: " + readUserDb()[username].balance)
+    print("People mining: " + numMiningStr)
+    print("Time remaining: " + timeRemaining + " seconds\n")
+
+    minWait = WAIT_INTERVAL
+    if typeof(timeRemaining) == "number" and timeRemaining < WAIT_INTERVAL then minWait = timeRemaining
+    wait(minWait)
+
+    machineIp = get_router.public_ip
+    miningDb = readMiningDb()
+    
+    // Remove old entries (now - time > WAIT_INTERVAL * 1.5)
+    for miner in miningDb
+      dbTime = getTime(miner.time)
+      currentTime = getTime(current_date)
+
+      if (currentTime - dbTime) > (WAIT_INTERVAL * 1.5) then
+        line = [miner.ip, miner.name, miner.time].join(DB_COL_SPLIT)
+        dbFile = SERVER_SHELL.host_computer.File(MINING_DB_PATH)
+        dbLines = dbFile.get_content.split(DB_ROW_SPLIT)
+        ix = dbLines.indexOf(line)
+        if ix != null then
+          dbLines.remove(ix)
+          dbFile.set_content(dbLines.join(DB_ROW_SPLIT))
+          debug("Removed old miner entry: " + miner)
+        end if
+      end if
+    end for
+
+    // Re-read mining db to update
+    miningDb = readMiningDb()
+    
+    // Verify user is only mining on this IP, and only 1 entry for this IP
+    count = 0
+    for miner in miningDb
+      if miner.name == username then
+        if miner.ip == machineIp then
+          count = count + 1
+        else
+          error("Can only mine on 1 machine at a time")
+        end if
+        if count > 1 then error("Can only run once per machine")
+      end if
+    end for
+
+    // Verify only 1 PTC is running on this machine
+    count = 0
+    for line in get_shell.host_computer.show_procs.split(char(10))
+      if line.split(" ")[-1] == program_path.split("/")[-1] then count = count + 1
+      if count > 1 then error("PTC can only run once per machine")
+    end for
+
+    // Update mining.db entry for this machine if one exists
+    // At this point there _should_ only be 1 or 0 entries for this name
+    updated = false
+    for miner in miningDb
+      dbTime = getTime(miner.time)
+      currentTime = getTime(current_date)
+
+      if miner.name == username then
+        line = [miner.ip, miner.name, miner.time].join(DB_COL_SPLIT)
+        dbFile = SERVER_SHELL.host_computer.File(MINING_DB_PATH)
+        dbLines = dbFile.get_content.split(DB_ROW_SPLIT)
+        ix = dbLines.indexOf(line)
+        if ix != null then
+          dbLines.remove(ix)
+          dbLines.push([machineIp, username, current_date].join(DB_COL_SPLIT))
+          dbFile.set_content(dbLines.join(DB_ROW_SPLIT))
+          updated = true
+          debug("Updated mining.db entry")
+          break
+        end if
+      end if
+    end for
+
+    if not updated then
+      dbFile = SERVER_SHELL.host_computer.File(MINING_DB_PATH)
+      dbFile.set_content(dbFile.get_content + "\n" + [machineIp, username, current_date].join(DB_COL_SPLIT))
+      debug("Added mining.db entry")
+    end if
+
+    // Update mining rate values, resetting `waitStart` if changed
+    miningDb = readMiningDb()
+    newNumMining = miningDb.len
+    // If numMining had a valid value (not first loop),
+    // and it changed, and it increased, restart waitStart
+    if numMining > -1 and numMining != newNumMining and numMining > newNumMining then waitStart = time
+    numMining = newNumMining
+    waitSeconds = (numMining * 60)
+    
+    // If waited long enough, receive +1PTC
+    if waitSeconds - (time - waitStart) < 0 then
+      // Pretend to mine something
+      if DEBUG then
+        print("Deciphering for 3s...")
+        wait(3)
+      else
+        CRYPTO.decipher("anything")
+      end if
+      
+      // Update entry in users.db
+      user = readUserDb()[username]
+      oldEntry = [username, user.pass, user.balance, user.lastTransaction, user.email].join(DB_COL_SPLIT)
+      newEntry = [username, user.pass, user.balance + 1, 1, user.email].join(DB_COL_SPLIT)
+
+      userDb = SERVER_SHELL.host_computer.File(USER_DB_PATH)
+      userDbLines = userDb.get_content.split(DB_ROW_SPLIT)
+      ix = userDbLines.indexOf(oldEntry)
+      if ix != null then
+        userDbLines.remove(ix)
+        userDbLines.push(newEntry)
+        userDb.set_content(userDbLines.join(DB_ROW_SPLIT))
+      end if
+
+      print("+1 PTC")
+      wait(2)
+      waitStart = time
+    end if
+  end while
+end function
+
+COMMANDS.purchase = function(args)
+  username = login(args).name
+  print("Login success, ready to purchase PTC with BTC")
+  print("<color=orange>Note: This is a one way transaction, PTC to BTC is not supported")
+  print("Current rate: 1BTC = 1PTC")
+  
+  amount = user_input("Amount to purchase: ").to_int
+  if amount < 1 then error("Invalid amount")
+
+  // Launch BTC to transfer to BTC_USERNAME
+  Random = str(rnd()) //Creates a random string for added security, you can use other methods to create this string but it needs to be at least 15 characters long
+	if not get_shell.host_computer.File(home_dir+"/BTC") then error(home_dir+"/BTC missing. Download the BTC client from the official BTC website") //Checks if the BTC client can be found on the computer
+	//BTC: [action] [payee] [pass] [seller] [price] [info:random:shop:md5(key+seller+price+info+random+shop)]
+	//Launches the BTC with the information needed for a transaction
+  print("Launching BTC")
+	exit(get_shell.launch(home_dir+"/BTC", "transfer client_user_input_username client_user_input_password "+BTC_USERNAME+" "+amount+" "+username+":"+Random+":"+BTC_USERNAME+":"+md5(BTC_SHOP_KEY+BTC_USERNAME+amount+username+Random+BTC_USERNAME)))
+end function
+
+COMMANDS.complete_purchase = function(args)
+  if args.len != 6 then exitUsage()
+  if args[5] != md5(args[0] + args[1] + args[2] + args[3] + args[4] + BTC_SHOP_KEY) then error("Security values do not match")
+
+  amount = args[1].to_int
+  username = args[2]
+
+  // Add amount to users balance
+  users = readUserDb()
+  user = users[username]
+  userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
+
+  oldEntry = [username, user.pass, user.balance, user.lastTransaction].join(DB_COL_SPLIT)
+  newEntry = [username, user.pass, user.balance + amount, amount].join(DB_COL_SPLIT)
+
+  userDbFile.set_content(userDbFile.get_content.replace(oldEntry, newEntry))
+  print("Purchase complete")
+  print("Current balance: " + (user.balance + amount))
+end function
+
+COMMANDS.admin = function(_)
+  // if not DEBUG then exitUsage()
+  user_input("Hit Enter to launch terminal")
+  SERVER_SHELL.start_terminal
 end function
 
 
@@ -512,7 +521,7 @@ if COMMANDS.hasIndex(action) then
   fn = @COMMANDS[action]
   fn(params)
 else if params.len == 5 then
-  // Try continuing BTC-PTC purchase, action isn't actually action in this case
+  // Try continuing BTC-PTC purchase, action is not actually action in this case
   // [action] [payee] [pass] [seller] [price] [info:random:shop:md5(key+seller+price+info+random+shop)]
   COMMANDS.complete_purchase([action] + params)
 else
