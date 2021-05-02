@@ -47,6 +47,15 @@ generateComputerColor = function()
   return hash[:6]
 end function
 
+printTimeRemainingBar = function(timeRemaining, waitTime)
+  if typeof(timeRemaining) != "number" then return print("[###################################]==[ ?s ]")
+  BAR_LEN = 35
+  percentWaited = ((waitTime - timeRemaining) / waitTime)
+  numDashes = floor(percentWaited * BAR_LEN)
+  bar = ("#" * (BAR_LEN - numDashes)) + ("-" * numDashes)
+  print("[" + bar + "]==[ " + timeRemaining + "s ]")
+end function
+
 isAlphaNumeric = function(text)
   for char in text.values
     num = code(char)
@@ -370,7 +379,7 @@ COMMANDS.mine = function(args)
     print("User: " + username)
     print("Current balance: " + readUserDb()[username].balance)
     print("People mining: " + numMiningStr)
-    print("Time remaining: " + timeRemaining + " seconds\n")
+    printTimeRemainingBar(timeRemaining, waitSeconds)
 
     minWait = WAIT_INTERVAL
     if typeof(timeRemaining) == "number" and timeRemaining < WAIT_INTERVAL then minWait = timeRemaining
