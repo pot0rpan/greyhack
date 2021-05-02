@@ -355,12 +355,12 @@ COMMANDS.mine = function(args)
     machineIp = get_router.public_ip
     miningDb = readMiningDb()
     
-    // Remove old entries (now - time > WAIT_INTERVAL * 1.5)
+    // Remove old entries (now - time > max_decipher_time)
     for miner in miningDb
       dbTime = getTime(miner.time)
       currentTime = getTime(current_date)
 
-      if (currentTime - dbTime) > (WAIT_INTERVAL * 1.5) then
+      if (currentTime - dbTime) > 60 then
         line = [miner.ip, miner.name, miner.time].join(DB_COL_SPLIT)
         dbFile = SERVER_SHELL.host_computer.File(MINING_DB_PATH)
         dbLines = dbFile.get_content.split(DB_ROW_SPLIT)
