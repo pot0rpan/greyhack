@@ -14,6 +14,7 @@ CRYPTO = null
 PASS_SALT = "salt"
 SHOP_KEY_SALT = "shop_key_salt"
 COMPUTER_COLOR_SALT = "color_salt"
+EMAIL_SALT = "email_salt"
 
 BTC_USERNAME = "Pot"
 BTC_SHOP_KEY = "1234567890abcdefghijklmnopqrstuvwxyz"
@@ -27,8 +28,15 @@ COMMANDS.register = function(_)
   // Get valid name from user
   name = user_input("Name: ")
   if not isAlphaNumeric(name) then exit("Name must be alphanumeric")
+  if name.len > 12 then exit("Name must be 12 characters or less")
   users = readUserDb()
   if users.hasIndex(name) then exit("Name already taken")
+
+  // Make sure email hash does not match any users
+  hashedEmail = md5(EMAIL_SALT + user_mail_address)
+  for user in users.values
+    if user.email == hashedEmail then exit("<color=red>Only 1 account per player allowed")
+  end for
 
   // Get password from user and hash it
   pass = user_input("Password: ", true)
@@ -37,9 +45,9 @@ COMMANDS.register = function(_)
   hashedPass = md5(PASS_SALT + pass)
 
   // Insert user into db
-  entry = [name, hashedPass, 0, 0].join(DB_COL_SPLIT)
+  entry = [name, hashedPass, 0, 0, hashedEmail].join(DB_COL_SPLIT)
   db = SERVER_SHELL.host_computer.File(USER_DB_PATH)
-  db.set_content(db.get_content + "\n" + entry)
+  db.set_content(db.get_content + DB_ROW_SPLIT + entry)
   print("Account created")
 end function
 
@@ -51,7 +59,7 @@ COMMANDS.delete = function(args)
 
   userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
   lines = userDbFile.get_content.split(DB_ROW_SPLIT)
-  ix = lines.indexOf([user.name, user.pass, user.balance, user.lastTransaction].join(DB_COL_SPLIT))
+  ix = lines.indexOf([user.name, user.pass, user.balance, user.lastTransaction, user.email].join(DB_COL_SPLIT))
   if ix != null then
     lines.remove(ix)
     userDbFile.set_content(lines.join(DB_ROW_SPLIT))
@@ -63,16 +71,16 @@ end function
 COMMANDS.login = function(args)
   user = login(args)
 
-  print("Secret shop key: " + generateShopKey(user.name))
   print("Current balance: " + user.balance)
   print("Last transaction: " + addSign(user.lastTransaction))
+  print("Secret shop key: " + generateShopKey(user.name))
 end function
 
 // [payee, pass, seller, price[, info:random:shop:md5(shopkey+seller+price+info+random+shop)]]
 COMMANDS.transfer = function(args)
   // Login source account
   pUser = login(args)
-  payee = user.name
+  payee = pUser.name
   users = readUserDb()
 
   // Get destination account from user and verify it exists
@@ -91,10 +99,10 @@ COMMANDS.transfer = function(args)
   userDbFile = SERVER_SHELL.host_computer.File(USER_DB_PATH)
   sUser = users[seller]
   // name:pass:balance:last_transaction
-  oldPayeeEntry = [payee, pUser.pass, pUser.balance, pUser.lastTransaction].join(DB_COL_SPLIT)
-  newPayeeEntry = [payee, pUser.pass, pUser.balance - amount, amount * -1].join(DB_COL_SPLIT)
-  oldSellerEntry = [seller, sUser.pass, sUser.balance, sUser.lastTransaction].join(DB_COL_SPLIT)
-  newSellerEntry = [seller, sUser.pass, sUser.balance + amount, amount].join(DB_COL_SPLIT)
+  oldPayeeEntry = [payee, pUser.pass, pUser.balance, pUser.lastTransaction, pUser.email].join(DB_COL_SPLIT)
+  newPayeeEntry = [payee, pUser.pass, pUser.balance - amount, amount * -1, pUser.email].join(DB_COL_SPLIT)
+  oldSellerEntry = [seller, sUser.pass, sUser.balance, sUser.lastTransaction, sUser.email].join(DB_COL_SPLIT)
+  newSellerEntry = [seller, sUser.pass, sUser.balance + amount, amount, sUser.email].join(DB_COL_SPLIT)
 
   userDbFile.set_content(userDbFile.get_content.replace(oldPayeeEntry, newPayeeEntry))
   userDbFile.set_content(userDbFile.get_content.replace(oldSellerEntry, newSellerEntry))
@@ -316,6 +324,12 @@ COMMANDS.complete_purchase = function(args)
   print("Current balance: " + (user.balance + amount))
 end function
 
+COMMANDS.admin = function(_)
+  // if not DEBUG then return
+  user_input("Hit Enter to launch terminal")
+  SERVER_SHELL.start_terminal
+end function
+
 debug = function(text)
   if DEBUG then print("<color=orange>" + text)
 end function
@@ -376,18 +390,18 @@ getTime = function(dateStr)
 end function
 
 readUserDb = function()
-  // name:pass:balance:last_transaction
+  // name:pass:balance:last_transaction:email
   file = SERVER_SHELL.host_computer.File(USER_DB_PATH)
 
   users = {}
 
   for line in file.get_content.split(DB_ROW_SPLIT)
     parts = line.split(DB_COL_SPLIT)
-    if parts.len != 4 then continue
-    users[parts[0]] = { "pass": parts[1], "balance": parts[2].to_int, "lastTransaction": parts[3].to_int }
+    if parts.len != 5 then continue
+    users[parts[0]] = { "name": parts[0], "pass": parts[1], "balance": parts[2].to_int, "lastTransaction": parts[3].to_int, "email": parts[4] }
   end for
 
-  return users // { "name": { "pass": "hash", "balance": 10, "lastTransaction": 1 } }
+  return users // { "name": { "name": "name", "pass": "hash", "balance": 0, "lastTransaction": 0, "email": "hash" } }
 end function
 
 readMiningDb = function()
