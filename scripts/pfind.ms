@@ -138,14 +138,33 @@ viewDbStats = function()
   print("Avg File Size:   " + stats.avgFileSize + "ch")
 end function
 
+cleanDb = function()
+  entries = db.findMany({})
+  players = []
+
+  for entry in entries
+    if entry.playerLan != "" then players.push(entry)
+  end for
+
+  print("Found " + players.len + " player IPs out of " + entries.len + " total")
+  if user_input("Hit Enter to remove all non-player IPs") != "" then return
+
+  dbDir = get_shell.host_computer.File(db.ROOT_DIR + "/" + db.name)
+  for file in dbDir.get_files
+    file.delete
+  end for
+
+  db.insertMany(players)
+  print("Deleted " + (entries.len - players.len) + " entries")
+end function
+
 
 // Set up database to store `{ ip: string, playerLan: string, lans: string[] }`
 // as `ip:playerLan:lan,lan,lan...`
-db = PotDB.init("players", "ip")
-db._stringify = function(obj)
+_stringify = function(obj)
   return obj.ip + ":" + obj.playerLan + ":" + obj.lans.join(",")
 end function
-db._parse = function(str)
+_parse = function(str)
   parts = str.split(":")
   obj = {}
   obj.ip = parts[0]
@@ -154,9 +173,10 @@ db._parse = function(str)
   if obj.lans[0] == "" then obj.lans = []
   return obj
 end function
+db = PotDB.init("players", "ip", @_stringify, @_parse)
 
 while 1
-  opts = ["[1] Scan for players", "[2] Display known players", "[3] Manually add new IP", "[4] View IP data", "[5] DB stats"]
+  opts = ["[1] Scan for players", "[2] Display known players", "[3] Manually add new IP", "[4] View IP data", "[5] DB stats", "[6] Clean DB"]
   print(opts.join("\n"))
   choice = user_input(">").to_int
 
@@ -186,6 +206,8 @@ while 1
     viewSavedData
   else if choice == 5 then
     viewDbStats
+  else if choice == 6 then
+    cleanDb
   else
     break
   end if
