@@ -140,7 +140,7 @@ end function
 PotDB._getDbFiles = function()
   files = self.comp.File(self.ROOT_DIR + "/" + self.name).get_files
   dbFiles = []
-  for file in dbFiles
+  for file in files
     if file.name.split(".")[-1] == "pdb" then dbFiles.push(file)
   end for
   return dbFiles
@@ -163,8 +163,8 @@ PotDB.init = function(dbName, index = null, stringify = null, parse = null)
   db = new PotDB
   db.name = dbName
   if index then db.index = index
-  if stringify then db._stringify = @stringify
-  if parse then db._parse = @parse
+  if @stringify then db._stringify = @stringify
+  if @parse then db._parse = @parse
 
   return db
 end function
@@ -327,7 +327,7 @@ PotDB.updateOne = function(query, updates)
   return null
 end function
 
-PotDb.updateMany = function(query, updates)
+PotDB.updateMany = function(query, updates)
   queryKey = query.indexes[0]
   count = 0
 
@@ -372,8 +372,8 @@ PotDB.stats = function()
   end for
 
   stats.objects = objs.len
-  stats.avgObjSize = avg(avgObjSizePerFile)
-  stats.avgFileSize = avg(fileSizes)
+  stats.avgObjSize = ceil(avg(avgObjSizePerFile))
+  stats.avgFileSize = ceil(avg(fileSizes))
 
   return stats
 end function
