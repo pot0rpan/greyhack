@@ -355,16 +355,27 @@ end function
 
 guessPerms = function(res)
   rootDir = null
+  comp = null
+
   if typeof(res) == "file" then
     rootDir = getRootDir(res)
   else if typeof(res) == "computer" then
     rootDir = res.File("/")
+    comp = res
   else if typeof(res) == "shell" then
     rootDir = res.host_computer.File("/")
+    comp = res.host_computer
   else
     return "unknown"
   end if
 
+  // Easy root check
+  if comp and comp.create_group("root", "test") == 1 then
+    comp.delete_group("root", "test")
+    return "root"
+  end if
+
+  // Fallback check
   allFiles = dirSearch(rootDir)
   rootFile = null
   userFile = null
@@ -390,7 +401,7 @@ guessPerms = function(res)
     return "guest"
   end if
   
-  return "unknown"
+  return "guest"
 end function
 
 authorize = function()
@@ -485,6 +496,7 @@ loadVulns = function(metaLib)
     vulns = []
     for line in vulnsFile.get_content.split("\n")
       split = line.split("::")
+      if not split then continue // idk crashes sometimes
       if split.len < 2 then continue
       reqs = split[2].split(",,")
       if reqs[0] == "" then reqs = []
@@ -763,7 +775,7 @@ hack = function(ip = null, port = null, extra = null)
     return []
   end if
   
-  print(_bold(" "))
+  print(_white("Targeting " + metaLib.lib_name + " v" + metaLib.version) + "\n")
   vulns = loadVulns(metaLib)
   if vulns then
     print(_white("Using vulns stored in memory or disk"))
@@ -1827,7 +1839,7 @@ chmod = function(rootDir, args)
   foundFile = getSpecificFile(rootDir, split[1])
 
   if foundFile then
-    res = foundFile.chmod(split[0])
+    res = foundFile.chmod(split[0], true)
     if res.len then
       error(res)
     else
