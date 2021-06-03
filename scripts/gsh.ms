@@ -1,4 +1,4 @@
-_GSH_VERSION_ = "2.3.0"
+_GSH_VERSION_ = "2.3.1"
 
 SERVER_IP = "215.29.222.227"
 SERVER_USER = "root"
@@ -167,7 +167,7 @@ getFiles = function(dir, keyword)
   files = dir.get_files
 	res = []
   for file in files
-    if keyword == "all" or file.path.indexOf(keyword) then
+    if keyword == "all" or file.path.indexOf(keyword) != null then
       type = "txt"
       if file.is_binary then type = "bin"
       description = file.permissions + " " + file.path + " " + file.owner + " " + file.group + " " + file.size + " " + type
@@ -181,7 +181,7 @@ getFolders = function(dir, keyword)
   folders = dir.get_folders
 	res = []
   for folder in folders
-    if keyword == "all" or folder.path.indexOf(keyword) then
+    if keyword == "all" or folder.path.indexOf(keyword) != null then
       description = folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size + " dir"
       res.push({ "obj": folder, "desc": description }) 
     end if
@@ -1903,6 +1903,9 @@ command["changelog"] = function(_)
 
   lines.push("\nv2.3.0")
   lines.push("<b></b> • Added scp command")
+
+  lines.push("\nv2.3.1")
+  lines.push("<b></b> • Fix find bug")
   return lines.join("\n")
 end function
 
