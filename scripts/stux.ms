@@ -355,6 +355,7 @@ end function
 
 guessPerms = function(res)
   rootDir = null
+  homeDir = null
   comp = null
 
   if typeof(res) == "file" then
@@ -375,7 +376,16 @@ guessPerms = function(res)
     return "root"
   end if
 
-  // Fallback check
+  // Easy user check
+  if homeDir then
+    // Loop through, see if a dir is writable
+    for dir in homeDir.get_folders
+      if dir.name == "guest" then continue
+      if dir.has_permission("w") then return dir.name
+    end for
+  end if
+
+  // Slow fallback check
   allFiles = dirSearch(rootDir)
   rootFile = null
   userFile = null
