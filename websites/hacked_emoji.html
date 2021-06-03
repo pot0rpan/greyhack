@@ -1,0 +1,199 @@
+<style>
+  body {
+    position: relative;
+    justify-content: center;
+    margin: 50px auto;
+    background-color: transparent;
+    text-align: center;
+  }
+
+  .emoji {
+    display: flex;
+    justify-content: center;
+    /*margin: 100px auto;*/
+    background-color: teal;
+    text-align: center;
+    position: relative;
+    top: 0;
+    right: 0;
+    border: 1px solid red;
+  }
+
+  .face {
+    display: relative;
+    background-color: #ffcc4d;
+    border-radius: 100px;
+    width: 200px;
+    height: 200px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .eyes {
+    display: flex;
+    position: relative;
+    flex-direction: row;
+    justify-content: center;
+    text-align: center;
+    top: 115px;
+    left: 100px;
+  }
+
+  .eye-left {
+    display: flex;
+    position: absolute;
+    background-color: #664500;
+    width: 50px;
+    height: 50px;
+    border-top-left-radius: 25px;
+    border-top-right-radius: 25px;
+    border-top: 0;
+    top: -50px;
+    left: -60px;
+    justify-content: center;
+  }
+
+  .eye-right {
+    display: flex;
+    position: absolute;
+    background-color: #664500;
+    width: 50px;
+    height: 50px;
+    border-top-left-radius: 25px;
+    border-top-right-radius: 25px;
+    border-top: 0;
+    top: -50px;
+    left: 10px;
+    justify-content: center;
+  }
+
+  .eye-bottom-left {
+    position: absolute;
+    background-color: #ffcc4d;
+    width: 60px;
+    height: 50px;
+    border-top-left-radius: 25px;
+    border-top-right-radius: 25px;
+    border-top: 0;
+    top: -35px;
+    left: -65px;
+    justify-content: center;
+  }
+
+  .eye-bottom-right {
+    position: absolute;
+    background-color: #ffcc4d;
+    width: 60px;
+    height: 50px;
+    border-top-left-radius: 25px;
+    border-top-right-radius: 25px;
+    border-top: 0;
+    top: -35px;
+    left: 5px;
+    justify-content: center;
+  }
+
+  .mouth {
+    display: flex;
+    position: relative;
+    background-color: #664500;
+    width: 150px;
+    height: 70px;
+    border-bottom-left-radius: 70px;
+    border-bottom-right-radius: 70px;
+    border-top: 0;
+    top: 110px;
+    justify-content: center;
+  }
+
+  .teeth {
+    position: relative;
+    background-color: #ffffff;
+    width: 75px;
+    height: 20px;
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+    border-bottom-width: 50px;
+    top: 10px;
+    left: 37px;
+  }
+
+  .teardrop-left {
+    position: relative;
+    width: 70px;
+    height: 70px;
+    top: -120px;
+    right: 70px;
+    border-radius: 45px 0 31px 50px / 31px 0 45px 50px;
+    border: 3px solid #5dadec;
+    transform: rotate(-35deg);
+    margin-top: 20px;
+    background-color: #5dadec;
+  }
+
+  .teardrop-right {
+    position: relative;
+    width: 70px;
+    height: 70px;
+    top: -215px;
+    right: -70px;
+    border-radius: 45px 0 31px 50px / 31px 0 45px 50px;
+    border: 3px solid #5dadec;
+    transform: rotate(-60deg);
+    margin-top: 20px;
+    background-color: #5dadec;
+  }
+
+  .message {
+    font-size: 30px;
+    color: #ffcc4d;
+    top: 100px;
+  }
+
+  #test {
+    margin-top: 50px;
+    text-align: left;
+    color: red;
+    z-index: 1;
+    position: relative;
+  }
+</style>
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Oooh Nooos</title>
+  </head>
+
+  <body>
+    <div class="message"><b>This site has been hacked by rargg!!!</b></div>
+    <br /><br /><br /><br />
+    <div class="emoji">
+      <div class="face">
+        <div class="eyes">
+          <div class="eye-left"></div>
+          <div class="eye-right"></div>
+          <div class="eye-bottom-left"></div>
+          <div class="eye-bottom-right"></div>
+        </div>
+        <div class="mouth">
+          <div class="teeth"></div>
+        </div>
+      </div>
+      <div
+        class="tears"
+        style="display: inline-block; position: relative; top: 0px; left: 0px"
+      >
+        <div class="teardrop-left"></div>
+        <div class="teardrop-right"></div>
+      </div>
+    </div>
+
+    <div id="test">
+      <h1>Hi</h1>
+    </div>
+  </body>
+</html>
