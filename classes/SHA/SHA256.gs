@@ -228,4 +228,4 @@ end function
 
 
 // Usage
-print("Hash:" + SHA256.hash(params[0]) + "\nHashed in " + time + " seconds")
+// print("Hash:" + SHA256.hash(params[0]) + "\nHashed in " + time + " seconds")
