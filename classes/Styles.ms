@@ -47,6 +47,7 @@ StylesInit = function(registerGlobally = false)
     tags.mark = "mark"
     tags.size = "size"
     tags.width = "width"
+    tags.pos = "pos"
     tagVal = null
 
     if not format then return "<color=" + style + ">" + text + "</color>"
