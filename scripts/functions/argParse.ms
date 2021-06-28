@@ -13,9 +13,9 @@ argParse = function(opts, aliases = {}, argv = [])
     if not key then return "argument key cannot be an empty string"
     if key[0] != "-" then return "argument key must start with `-`"
     if key.len == 1 then return "argument key must have a name, singular `-` keys are not allowed"
-    if key[1] != "-" and key.len > 2 then return "short argument keys (with a single hyphen) must have only one character"
+    if key[1] != "-" and key.len > 2 then return "short argument keys must have only one character"
 
-    if TYPES.indexOf(opts[key]) < 0 then return "invalid type: " + opts[key]
+    if TYPES.indexOf(opts[key]) == null then return "invalid type: " + opts[key]
   end for
 
   // Verify valid `aliases`
@@ -23,13 +23,26 @@ argParse = function(opts, aliases = {}, argv = [])
     if not opts.hasIndex(aliases[key]) then return "invalid alias: " + aliases[key]
   end for
 
+  // Prepare args: turn ["-la"] into ["-l", "-a"]
+  _argv = []
+  for wholeArg in argv
+    if wholeArg[0] == "-" and wholeArg.len > 2 and wholeArg[:2] != "--" and wholeArg.indexOf("=") == null then
+      shortArgs = wholeArg[1:].split("")
+      for shortArg in shortArgs
+        _argv.push("-" + shortArg)
+      end for
+    else
+      _argv.push(wholeArg)
+    end if
+  end for
+
   // Read args
   i = 0
-  while i < argv.len
-    argParts = argv[i].split("=")
+  while i < _argv.len
+    argParts = _argv[i].split("=")
     argKey = argParts.pull
 
-    if argParts and argKey[:2] != "--" then return "invalid usage, `=` can only be used with --longhand arguments"
+    if argParts and argKey[:2] != "--" then return "invalid usage, `=` can only be used with --long arguments"
 
     if aliases.hasIndex(argKey) then
       argKey = aliases[argKey]
@@ -43,15 +56,16 @@ argParse = function(opts, aliases = {}, argv = [])
     type = opts[argKey]
 
     if type == "boolean" then
+      if argParts then return "invalid usage, " + argKey + " needs no value"
       result[argKey] = true
     else
       nextArg = null
 
       if argParts then
-        nextArg = argParts.pull
-      else if argv.hasIndex(i + 1) then
+        nextArg = argParts.join("=")
+      else if _argv.hasIndex(i + 1) then
         i = i + 1
-        nextArg = argv[i]
+        nextArg = _argv[i]
       else
         return "no value provided for argument: " + argKey + ", expected: " + type
       end if
@@ -75,14 +89,21 @@ end function
 // opts = { "--save": "boolean", "--out": "string", "-n": "number" }
 // aliases = { "-s": "--save", "-o": "--out" }
 
+// // Valid
 // print(argParse(opts, aliases, ["--save", "-o", "file.txt"]))
 // print(argParse(opts, aliases, ["-s", "--out", "file.txt"]))
-// print(argParse(opts, aliases, ["-s", "--out", "--save"]))
 // print(argParse(opts, aliases, ["-s", "--out", "--file.txt"]))
-// print(argParse(opts, aliases, ["-s", "--out"]))
+// print(argParse(opts, aliases, ["-so", "file.txt"]))
+// print(argParse(opts, aliases, ["--out=file.txt"]))
 // print(argParse(opts, aliases, ["-s", "-v"]))
 // print(argParse(opts, aliases, ["-s", "-v", "-n", "-1"]))
-// print(argParse(opts, { "-s": "--sAve" }, []))
-// print(argParse(opts, aliases, ["--out=file.txt"]))
-// print(argParse(opts, aliases, ["-o=file.txt"]))
+// print(argParse(opts, aliases, ["--out=allow=equal.txt"]))
 // print(argParse(opts, aliases, []))
+
+// // Invalid
+// print(argParse(opts, aliases, ["-s", "--out", "--save"])) // invalid --out value
+// print(argParse(opts, aliases, ["-s", "--out"])) // no --out value
+// print(argParse(opts, { "-s": "--SAVE" }, [])) // invalid alias
+// print(argParse({"--invalid": "type"}, {}, [])) // invalid arg type
+// print(argParse(opts, aliases, ["-o=file.txt"])) // invalid usage
+// print(argParse(opts, aliases, ["--save=wrong"])) // invalid usage
