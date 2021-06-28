@@ -1,5 +1,8 @@
 Array = {}
 
+// @param {List} array List to work with
+// @param {Function} callback Function to run on each element, returning new element value
+// @return {List} New List after running callback on each element
 Array.map = function(array, callback)
 	_arr = []
 	i = 0
@@ -11,7 +14,15 @@ Array.map = function(array, callback)
   
 	return _arr
 end function
+// callback = function(el, i)
+//   return el * 2
+// end function
+// map([1, 2, 3], callback) => [2, 4, 6]
 
+
+// @param {List} array List to work with
+// @param {Function} callback Function to run on each element, returning true or false
+// @return {List} New List after filtering out elements where callback returns false
 Array.filter = function(array, callback)
   _arr = []
   i = 0
@@ -23,7 +34,15 @@ Array.filter = function(array, callback)
 
   return _arr
 end function
+// callback = function(el, i)
+//   return el >= 2
+// end function
+// filter([1, 2, 3], callback) => [2, 3]
 
+// @param {List} array List to work with
+// @param {Function} callback Function to run on each element, returning new reduced value
+// @param {Any} initialValue Value to start reducing from, default first element value
+// @return {List} New List after running callback on each element
 Array.reduce = function(array, callback, initialValue = null)
   accumulator = null
   index = 0
@@ -42,6 +61,10 @@ Array.reduce = function(array, callback, initialValue = null)
 
   return accumulator
 end function
+// callback = function(acc, el, i, array)
+//   return acc + el
+// end function
+// reduce([1, 2, 3], callback) => [2, 3]
 
 Array.find = function(array, callback)
   for el in array
@@ -59,28 +82,27 @@ Array.findIndex = function(array, callback)
   return -1
 end function
 
-// includes([1, 2, 3], 2) => true
 Array.includes = function(array, value)
   return array.indexOf(value) != null
 end function
+// includes([1, 2, 3], 2) => true
 
-// includesSubstring(["hello", "world"], "ello") => true
 Array.includesSubstring = function(array, substr)
   for el in array
     if el.indexOf(substr) != null then return true
   end for
   return false
 end function
+// includesSubstring(["hello", "world"], "ello") => true
 
-// indexOfSubstring(["hello", "world"], "ello") => 0
 Array.indexOfSubstring = function(array, substr)
   for el in array
     if el.indexOf(substr) != null then return array.indexOf(el)
   end for
   return -1
 end function
+// indexOfSubstring(["hello", "world"], "ello") => 0
 
-// flatten([1, 2, [3, [4]]]) => [1, 2, 3, 4]
 Array.flatten = function(array)
   flat = []
   for el in array
@@ -92,8 +114,8 @@ Array.flatten = function(array)
   end for
   return flat
 end function
+// flatten([1, 2, [3, [4]]]) => [1, 2, 3, 4]
 
-// unique([1, 2, 3, 2]) => [1, 2, 3]
 Array.unique = function(array)
   unique = {}
   for el in array
@@ -101,35 +123,35 @@ Array.unique = function(array)
   end for
   return unique.indexes
 end function
+// unique([1, 2, 3, 2]) => [1, 2, 3]
 
-// of(4, 0) => [0, 0, 0, 0]
 Array.of = function(length, value)
+  if length < 1 then return []
   array = []
-  i = 0
-  while i < length
+  for i in range(1, length)
     array.push(value)
-    i = i + 1
-  end while
+  end for
   return array
 end function
+// of(4, 0) => [0, 0, 0, 0]
 
 
 Object = {}
 
-// Clone an object with assign({}, objToCopy)
 Object.assign = function(initialObj, assignObj)
   for key in assignObj.indexes
     initialObj[key] = assignObj[key]
   end for
-
   return initialObj
 end function
+// assign({}, {"a": 1}) => {"a": 1}
+// assign({"a": 0, "c": 3}, {"a": 1, "b": 2}) => {"a": 1, "b": 2, "c": 3}
 
 Object.is = function(obj, type)
   return typeof(obj) == type
 end function
+// is(get_shell, "shell") => true
 
-// deepEqual({"a": 1}, {"a": 1}) => true
 Object.deepEqual = function(a, b)
   if a.len != b.len then return false // Quick, easy check
   for key in a.indexes + b.indexes
@@ -137,6 +159,7 @@ Object.deepEqual = function(a, b)
   end for
   return true
 end function
+// deepEqual({"a": 1}, {"a": 1}) => true
 
 
 Math = {}
@@ -319,20 +342,24 @@ General.scanMetaLib = function(metaLib)
 end function
 
 // @param {any} condition Value to check truthiness of
-// @param {[any, any?]} trueExp Tuple of value and optional accessor key
-// @param {[any, any?]} falseExp Tuple of value and optional accessor key
+// @param {[any, any?] | any} trueExp Value or list of value and optional accessor key(s)
+// @param {[any, any?] | any} falseExp Value or list of value and optional accessor key(s)
 General.ternary = function(condition, trueExp, falseExp)
-  if condition then
-    if trueExp.len == 2 then return trueExp[0][trueExp[1]]
-    return trueExp[0]
-  end if
-  if falseExp.len == 2 then return falseExp[0][falseExp[1]]
-  return falseExp[0]
+  exp = falseExp
+  if condition then exp = trueExp
+  if typeof(exp) != "list" then return exp
+  val = exp.pull
+  while exp
+    val = val[exp.pull]
+  end while
+  return val
 end function
 // list = [1, 2, 3]
 // ternary(list.len, [list, 0], ["list too short"]) => 1
 // list = []
 // ternary(list.len, [list, 0], ["list too short"]) => "list too short"
+// map = { "nums": [1, 2, 3] }
+// ternary(map.nums.len, [map, "nums", 0], ["no "])
 
 // @param {string[]} paths List of path parts to join
 General.pathJoin = function(paths)
@@ -351,3 +378,86 @@ end function
 // pathJoin(["/root/Desktop/", "/dir/file.txt"]) => "/root/Desktop/dir/file.txt"
 // pathJoin(["/root", "Desktop", "dir", "file.txt"]) => "/root/Desktop/dir/file.txt"
 // pathJoin(["root", "Desktop", "dir", "file.txt"]) => "root/Desktop/dir/file.txt"
+
+// @param {string} path Absolute path of file to create
+// @param {Computer?} comp Computer to create file on
+General.touch = function(path, comp = get_shell.host_computer)
+  dir = path.split("/")[:-1].join("/")
+  name = path.split("/")[-1]
+  comp.touch(dir, name)
+  return comp.File(path) // File | null
+end function
+// touch("/root/")
+
+General.writeFile = function(path, content, comp = get_shell.host_computer)
+  file = self.touch(path, comp)
+  file.set_content(content)
+end function
+
+Metaxploit = { "mx": include_lib("/lib/metaxploit.so") }
+
+Metaxploit.scanLib = function(metaLib)
+  summarizeRequirements = function(reqs)
+    _reqs = []
+    for req in reqs
+      if req.indexOf("namespace") != null then
+        split = req.split("<b>")
+        lib = split[1].split("</b>")[0]
+        version = split[2].split("</b>")[0]
+        _reqs.push(lib + " v" + version)
+      else if req.indexOf("root") != null then
+        _reqs.push("Active root user")
+      else if req.indexOf("an active") != null then
+        _reqs.push("Active user")
+      else if req.indexOf("registered") != null then
+        num = req.split(" ")[-1].replace(".", "")
+        _reqs.push(num + " registered users")
+      else if req.indexOf("port forwarding") != null then
+        num = req.split(" ")[0]
+        _reqs.push(num + " ports forwarded")
+      else if req.indexOf("existing connection") != null then
+        _reqs.push("In local network")
+      else
+        _reqs.push(req)
+      end if
+    end for
+    return _reqs
+  end function
+
+  mems = self.mx.scan(metaLib)
+  results = []
+
+  for mem in mems
+    scanRes = self.mx.scan_address(metaLib, mem)
+    _vals = scanRes.split("Unsafe check: ")[1:]
+    for _val in _vals
+      val = _val.split("<b>")[1].split("</b>")[0]
+      reqs = _val.split("Buffer overflow.")[1].trim.replace("* ", "").split("\n")
+      if reqs[0] == "" then reqs = []
+      results.push({ "mem": mem, "val": val, "reqs": summarizeRequirements(reqs) })
+    end for
+  end for
+
+  return results
+end function
+// scanLib(metaLib) => []
+
+// @param {String} ipOrPath Target IP or local lib path
+// @param {Number} port Port number if targeting IP
+Metaxploit.scan = function(ipOrPath, port = 0)
+  metaLib = null
+  if is_valid_ip(ipOrPath) then
+    // Remote
+    netSession = self.mx.net_use(ipOrPath, port)
+    if netSession then metaLib = netSession.dump_lib
+  else
+    // Local
+    metaLib = self.mx.load(ipOrPath)
+  end if
+  
+  if not metaLib then return null
+  return self.scanLib(metaLib)
+end function
+// scan("1.2.3.4") => []
+// scan("1.2.3.4", 22) => []
+// scan("/lib/crypto.so") => []
