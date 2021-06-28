@@ -1,7 +1,5 @@
 import * as path from 'https://deno.land/std@0.83.0/path/mod.ts';
 
-import reservedWords from './reserved.ts';
-
 const readArgs = (): { srcPaths: string[]; flags: string[] } => {
   if (Deno.args.length < 1) {
     console.error('Invalid inputs');
@@ -129,21 +127,15 @@ const importDependecies = async (
   return _lines.join('\n').replace(/\n\n+/g, '\n\n').trim() + '\n';
 };
 
-const compile = async (
-  lineHandlers: LineHandlerFn[] = [],
-  fullHandlers: FullHandlerFn[] = []
-) => {
+const compile = async (lineHandlers: LineHandlerFn[] = []): Promise<void> => {
   const { srcPaths, flags } = readArgs();
   for (const srcPath of srcPaths) {
     let fullSrc = await importDependecies(srcPath, flags, lineHandlers);
 
-    for (const handler of fullHandlers) {
-      fullSrc = handler(fullSrc, flags);
-    }
-
     if (fullSrc.length > 80000) {
-      console.error('Built file will be over 80k character limit, aboring...');
-      Deno.exit(1);
+      console.warn(
+        'Built file will be over 80k character limit, will need to minify'
+      );
     }
 
     const destPath = path.join(
@@ -164,10 +156,10 @@ const compile = async (
 };
 
 type LineHandlerFn = (line: string, flags: string[]) => string | null;
-type FullHandlerFn = (src: string, flags: string[]) => string;
 
 // Extra handlers
 const handleRemoveComments: LineHandlerFn = (line, flags) => {
+  // Only removes full line comments, not at end of line
   if (!flags.includes('c') && line.trim().startsWith('//')) {
     return null;
   }
@@ -218,40 +210,6 @@ const handleShorthandOperators: LineHandlerFn = (line) => {
   return line;
 };
 
-const handleMinify: FullHandlerFn = (src) => {
-  const stringLiteralRegExp = new RegExp(/"([^"]|"")*"/gm);
-  const wordRegExp = new RegExp(/\b\w+/g);
-
-  const words = wordRegExp.exec(src) || [];
-  const stringLiterals = stringLiteralRegExp.exec(src) || [];
-
-  if (!words.length) {
-    return src;
-  }
-
-  const wordsToMinify = words.filter((word) => {
-    // Filter reserved words
-    if (reservedWords.includes(word)) return false;
-
-    // Filter words that appear in any string literals
-    // stringLiterals may contain words that are also variable names
-    // Ignore all of these until better RE is found
-    for (let quoted of stringLiterals) {
-      if (quoted.includes(word)) return false;
-    }
-
-    return true;
-  });
-
-  console.log({ words, stringLiterals, wordsToMinify });
-
-  for (const word of wordsToMinify) {
-    src = src.replace(word, 'min');
-  }
-
-  return src;
-};
-
 // Usage
 // deno run --allow-read --allow-write ghc.ts [-c] src.ms
 
@@ -259,7 +217,5 @@ const lineExtensions: LineHandlerFn[] = [
   handleRemoveComments,
   handleShorthandOperators,
 ];
-
-const fullExtensions: FullHandlerFn[] = [handleMinify];
 
 compile(lineExtensions);
