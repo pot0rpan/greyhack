@@ -502,7 +502,7 @@ loadVulns = function(metaLib)
     metaVersion = getMetaVersion
     if not metaVersion then return null
     vulnsFile = HOST_SHELL.host_computer.File(current_path + "/stuxvulns/" + metaVersion + "/" + key)
-    if not vulnsFile or not vulnsFile.get_content.len then return null
+    if not vulnsFile or not vulnsFile.get_content then return null
     vulns = []
     for line in vulnsFile.get_content.split("\n")
       split = line.split("::")
@@ -2205,11 +2205,22 @@ scp = function(host, remote, args)
   split = args.split(" ")
   if split.len != 2 then return error("Usage: " + _bold("scp [from/path] [to/dir]"))
 
-  res = host.scp(split[0], split[1], remote)
-  if res == 1 then
-    return 1
+  // Make usable by guest
+  file = host.host_computer.File(split[0])
+  origPerms = "---"
+  if file then
+    origPerms = file.permissions[-3:] // "r-x"
+    file.chmod("o+wrx", true)
   end if
 
+  res = host.scp(split[0], split[1], remote)
+  if res == 1 then
+    // Restore perms
+    file.chmod("o-wrx", true)
+    origPerms = origPerms.replace("-", "")
+    if origPerms.len then file.chmod("o+" + origPerms)
+    return 1
+  end if
   error(res)
   return 0
 end function
@@ -2236,7 +2247,7 @@ pivot = function(shell)
     origPerms = "---"
     if fromFile then
       origPerms = fromFile.permissions[-3:] // "r-x"
-      fromFile.chmod("o+wrx")
+      fromFile.chmod("o+wrx", true)
     else
       error(path + " not found")
       continue
