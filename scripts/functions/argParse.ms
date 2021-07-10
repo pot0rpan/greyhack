@@ -5,7 +5,7 @@
 argParse = function(opts, aliases = {}, argv = params)
   if not opts then return "no argument options specified"
 
-  TYPES = ["string", "number", "boolean"]
+  TYPES = ["string", "number", "boolean", "list"]
   result = { "_": [] }
 
   // Verify valid `opts`
@@ -74,6 +74,13 @@ argParse = function(opts, aliases = {}, argv = params)
 
       if type == "number" then
         result[argKey] = val(nextArg)
+      else if type == "list" then
+        items = nextArg.split(",")
+        if result.hasIndex(argKey) then
+          result[argKey] = result[argKey] + items
+        else
+          result[argKey] = items
+        end if
       else
         result[argKey] = nextArg
       end if
@@ -86,7 +93,7 @@ argParse = function(opts, aliases = {}, argv = params)
 end function
 
 // // Example Usage
-// opts = { "--save": "boolean", "--out": "string", "-n": "number" }
+// opts = { "--save": "boolean", "--out": "string", "-n": "number", "--files": "list" }
 // aliases = { "-s": "--save", "-o": "--out" }
 
 // // Valid
@@ -99,6 +106,8 @@ end function
 // print(argParse(opts, aliases, ["-s", "-v", "-n", "-1"]))
 // print(argParse(opts, aliases, ["--out=allow=equal.txt"]))
 // print(argParse(opts, aliases, []))
+// print(argParse(opts, aliases, ["--files=a.txt,b.txt"]))
+// print(argParse(opts, aliases, ["--files=a.txt,b.txt", "--files=c.txt"]))
 
 // // Invalid
 // print(argParse(opts, aliases, ["-s", "--out", "--save"])) // invalid --out value
@@ -110,4 +119,4 @@ end function
 
 
 // // Minified src
-// argParse=function(b,c={},d=[]);if not b then return"no argument options specified";e=["string","number","boolean"];f={"_":[]};for g in b.indexes;if not g then return"argument key cannot be an empty string";if g[0]!="-"then return"argument key must start with `-`";if g.len==1 then return"argument key must have a name, singular `-` keys are not allowed";if g[1]!="-"and g.len>2 then return"short argument keys must have only one character";if e.indexOf(b[g])==null then return"invalid type: "+b[g];end for;for g in c.indexes;if not b.hasIndex(c[g])then return"invalid alias: "+c[g];end for;h=[];for i in d;if i[0]=="-"and i.len>2 and i[:2]!="--"and i.indexOf("=")==null then;j=i[1:].split("");for k in j;h.push("-"+k);end for;else;h.push(i);end if;end for;l=0;while l<h.len;m=h[l].split("=");n=m.pull;if m and n[:2]!="--"then return"invalid usage, `=` can only be used with --long arguments";if c.hasIndex(n)then;n=c[n];else if not b.hasIndex(n)then;f._.push(n);l=l+1;continue;end if;o=b[n];if o=="boolean"then;if m then return"invalid usage, "+n+" needs no value";f[n]=1;else;p=null;if m then;p=m.join("=");else if h.hasIndex(l+1)then;l=l+1;p=h[l];else;return"no value provided for argument: "+n+", expected: "+o;end if;if b.hasIndex(p)or c.hasIndex(p)then return"invalid value provided for argument: "+n+", expected: "+o;if o=="number"then;f[n]=val(p);else;f[n]=p;end if;end if;l=l+1;end while;return f;end function
+// argParse=function(b,c={},d=params);if not b then return"no argument options specified";e=["string","number","boolean","list"];f={"_":[]};for g in b.indexes;if not g then return"argument key cannot be an empty string";if g[0]!="-"then return"argument key must start with `-`";if g.len==1 then return"argument key must have a name, singular `-` keys are not allowed";if g[1]!="-"and g.len>2 then return"short argument keys must have only one character";if e.indexOf(b[g])==null then return"invalid type: "+b[g];end for;for g in c.indexes;if not b.hasIndex(c[g])then return"invalid alias: "+c[g];end for;h=[];for i in d;if i[0]=="-"and i.len>2 and i[:2]!="--"and i.indexOf("=")==null then;j=i[1:].split("");for k in j;h.push("-"+k);end for;else;h.push(i);end if;end for;l=0;while l<h.len;m=h[l].split("=");n=m.pull;if m and n[:2]!="--"then return"invalid usage, `=` can only be used with --long arguments";if c.hasIndex(n)then;n=c[n];else if not b.hasIndex(n)then;f._.push(n);l=l+1;continue;end if;o=b[n];if o=="boolean"then;if m then return"invalid usage, "+n+" needs no value";f[n]=1;else;p=null;if m then;p=m.join("=");else if h.hasIndex(l+1)then;l=l+1;p=h[l];else;return"no value provided for argument: "+n+", expected: "+o;end if;if b.hasIndex(p)or c.hasIndex(p)then return"invalid value provided for argument: "+n+", expected: "+o;if o=="number"then;f[n]=val(p);else if o=="list"then;q=p.split(",");if f.hasIndex(n)then;f[n]=f[n]+q;else;f[n]=q;end if;else;f[n]=p;end if;end if;l=l+1;end while;return f;end function
