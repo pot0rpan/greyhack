@@ -1,41 +1,37 @@
 //  cptnwinky, with some slight modifications
 // https://ghcommunity.cc/t/guys-i-need-your-help/67
 
-GetFile = function(dir, keyword)
+getFiles = function(dir, keyword = false)
   files = dir.get_files
-  
+	res = []
   for file in files
-    if keyword == "All" then
-      print(file.permissions + " " + file.path + " " + file.owner + " " + file.size)
-    else
-      if file.path.indexOf(keyword) then
-        print(file.permissions + " " + file.path + " " + file.owner + " " + file.size)
-      end if
+    if not keyword or file.path.indexOf(keyword) != null then
+      type = "txt"
+      if file.is_binary then type = "bin"
+      description = file.permissions + " " + file.path + " " + file.owner + " " + file.group + " " + file.size + " " + type
+      res.push({ "obj": file, "desc": description })
     end if
   end for
+	return res
 end function
 
-GetFolder = function(dir, keyword)
+getFolders = function(dir, keyword = false)
   folders = dir.get_folders
-  
+	res = []
   for folder in folders
-    if keyword == "All" or keyword == "all" then 
-      print(folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.size)
-    else
-      if folder.path.indexOf(keyword) then
-        print(folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.size)
-      end if
+    if not keyword or folder.path.indexOf(keyword) != null then
+      description = folder.permissions + " " + folder.path + " " + folder.owner + " " + folder.group + " " + folder.size + " dir"
+      res.push({ "obj": folder, "desc": description }) 
     end if
-
-    GetFile(folder, keyword)
-    GetFolder(folder, keyword)
+    res = res + getFiles(folder, keyword)
+    res = res + getFolders(folder, keyword)
   end for
+	return res
 end function
 
-DirSearch = function(dir, keyword)
-	dir1 = get_shell.host_computer.File(dir)
-	GetFolder(dir1, keyword)
+dirSearch = function(rootDir, keyword = false)
+	return getFolders(rootDir, keyword)
 end function
 
 // USAGE
-// DirSearch("/", params[0])
+// dirSearch("/", "passwd")
