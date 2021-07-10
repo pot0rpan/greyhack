@@ -1,5 +1,6 @@
 absolutePath = function(path)
   if path[0] == "/" then return path
+  if path == "." then return current_path
 
   currentPath = current_path
   targetPath = path
@@ -34,8 +35,10 @@ end function
 
 // // Usage (current_path = `/bin`)
 // print(absolutePath("/etc/passwd")) // /etc/passwd
+// print(absolutePath(".")) // /bin
 // print(absolutePath("./test")) // /bin/test
 // print(absolutePath("../test")) // /test
+// print(absolutePath("../test/")) // /test
 // print(absolutePath("../test/test")) // /test/test
 // print(absolutePath("../../test")) // null - backtrack too far
 // print(absolutePath("../bin/../test")) // null - invalid path
